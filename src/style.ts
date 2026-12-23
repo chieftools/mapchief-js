@@ -99,7 +99,7 @@ export function injectTerrain(
         encoding: 'terrarium',
         maxzoom: 12,
         // Data-source credit required by the terrain providers' licenses.
-        attribution: 'Terrain © Mapterhorn, Copernicus, and national DEM providers',
+        attribution: '<a href="https://mapterhorn.com/attribution" target="_blank">© Mapterhorn</a>',
     };
     if (options.hillshade) {
         // Above the opaque fill layers (which would bury it), below the first

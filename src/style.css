@@ -4,28 +4,72 @@
  */
 @import 'maplibre-gl/dist/maplibre-gl.css';
 
-/* Dark styles (MapStyle.DARK / BLACK): a dark credit chip, light text, a
- * light ⓘ. The map container carries `rijwind-dark`. */
-.rijwind-dark .maplibregl-ctrl.maplibregl-ctrl-attrib {
-    background-color: rgba(24, 24, 27, 0.6);
-    color: #e4e4e7;
+/* The credit: a flat, translucent line in the corner, the same on every map size.
+ * A compact credit has an ⓘ at its end that opens and folds it. */
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+    padding: 0 5px;
+    background-color: rgba(255, 255, 255, 0.5);
+    color: rgba(0, 0, 0, 0.65);
+    font-size: 10px;
+    line-height: 16px;
+}
+.maplibregl-ctrl-attrib a {
+    color: inherit;
 }
 @media screen {
-    .rijwind-dark .maplibregl-ctrl-attrib.maplibregl-compact {
-        background-color: #27272a;
-        color: #f4f4f5;
+    .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+        min-height: 16px;
+        margin: 0;
+        padding: 0 21px 0 5px;
+        border-radius: 0;
+        background-color: rgba(255, 255, 255, 0.5);
+        color: rgba(0, 0, 0, 0.65);
+    }
+    .maplibregl-ctrl-bottom-left > .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact,
+    .maplibregl-ctrl-top-left > .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+        padding: 0 5px 0 21px;
+        border-radius: 0;
+    }
+    .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+        width: 20px;
+        height: 16px;
+        border-radius: 0;
+        background-color: transparent;
+        background-position: center;
+        background-repeat: no-repeat;
+        background-size: 16px;
+        opacity: 0.65;
+    }
+    /* A larger area to tap than the ⓘ itself. */
+    .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button::before {
+        content: '';
+        position: absolute;
+        inset: -14px 0 0 -6px;
+    }
+    .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button:hover,
+    .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button:focus-visible {
+        opacity: 1;
+    }
+}
+
+/* Dark styles (MapStyle.DARK / BLACK): a dark credit line, light text, a
+ * light ⓘ. The map container carries `rijwind-dark`. */
+.rijwind-dark .maplibregl-ctrl.maplibregl-ctrl-attrib {
+    background-color: rgba(24, 24, 27, 0.5);
+    color: rgba(244, 244, 245, 0.7);
+}
+@media screen {
+    .rijwind-dark .maplibregl-ctrl.maplibregl-ctrl-attrib.maplibregl-compact {
+        background-color: rgba(24, 24, 27, 0.5);
+        color: rgba(244, 244, 245, 0.7);
     }
 }
 .rijwind-dark .maplibregl-ctrl-attrib a {
-    color: rgba(244, 244, 245, 0.85);
+    color: inherit;
 }
 .rijwind-dark .maplibregl-ctrl-attrib a:hover {
     color: #ffffff;
 }
 .rijwind-dark .maplibregl-ctrl-attrib-button {
-    background-color: rgba(39, 39, 42, 0.6);
     background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='%23f4f4f5' fill-rule='evenodd' viewBox='0 0 20 20'%3E%3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E");
-}
-.rijwind-dark .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
-    background-color: rgba(255, 255, 255, 0.08);
 }
