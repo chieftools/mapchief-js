@@ -9,15 +9,12 @@
  * URL, say) and answer with CORS.
  */
 import type { BuildingsAccess } from './buildings.js';
-import type { TrafficAccess } from './traffic.js';
 
 export type TokenOptions = {
     /** Plaintext API key; not needed with `tokenUrl`. */
     apiKey?: string;
     /** Your own tile-token endpoint (see the module docs). */
     tokenUrl?: string;
-    /** Where the traffic layer gets its grant. Default: the token endpoint with `traffic=` added. */
-    trafficTokenUrl?: string;
     /** `{z}/{x}/{y}` terrain tile template for the elevation contours and 3D buildings on terrain. Default:
      *  `/tiles/v1/terrain` with the API key; without a key (with `tokenUrl`) there are no contours. */
     terrainTileUrl?: string;
@@ -39,9 +36,8 @@ export function tokenRequest(o: TokenOptions, baseUrl: string): { url: string; h
 }
 
 /** The token endpoint as the 3D map takes it (it fetches the token itself, so the key rides in the query). */
-export function engineTokenUrls(o: TokenOptions, baseUrl: string): { tokenUrl: string; trafficTokenUrl?: string } {
-    const tokenUrl = o.tokenUrl ?? withParam(tokenRequest(o, baseUrl).url, 'key', o.apiKey!);
-    return o.trafficTokenUrl ? { tokenUrl, trafficTokenUrl: o.trafficTokenUrl } : { tokenUrl };
+export function engineTokenUrls(o: TokenOptions, baseUrl: string): { tokenUrl: string } {
+    return { tokenUrl: o.tokenUrl ?? withParam(tokenRequest(o, baseUrl).url, 'key', o.apiKey!) };
 }
 
 /** The terrain tile template, or null when there is none (no key and no `terrainTileUrl`). */
@@ -49,24 +45,6 @@ export function terrainTileTemplate(o: TokenOptions, baseUrl: string): string | 
     if (o.terrainTileUrl) return o.terrainTileUrl;
     if (o.tokenUrl || !o.apiKey) return null;
     return `${baseUrl.replace(/\/$/, '')}/tiles/v1/terrain/{z}/{x}/{y}?key=${encodeURIComponent(o.apiKey)}`;
-}
-
-/**
- * The traffic grant in an answer: a token response's `traffic` block or a bare grant (an endpoint like
- * `trafficTokenUrl`), camelCase or snake_case. Null when there is none.
- */
-export function parseTrafficGrant(body: unknown): TrafficAccess | null {
-    const b = body as Record<string, unknown> | null;
-    const g = ((b?.traffic as Record<string, unknown> | undefined) ?? b) as Record<string, unknown> | null;
-    const baseUrl = g?.baseUrl ?? g?.base_url;
-    if (!g || typeof baseUrl !== 'string' || typeof g.query !== 'string') return null;
-    const expires = g.expiresAt ?? g.expires_at;
-    return {
-        baseUrl: baseUrl.replace(/\/$/, ''),
-        query: g.query,
-        ...(typeof expires === 'number' ? { expiresAt: expires } : {}),
-        countries: Array.isArray(g.countries) ? g.countries.map((c) => String(c).toUpperCase()) : [],
-    };
 }
 
 /** The token response's `buildings` block, in either spelling (`baseUrl` from the API, `base_url` from an endpoint that

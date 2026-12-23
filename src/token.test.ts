@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { engineTokenUrls, parseBuildingsAccess, parseTrafficGrant, terrainTileTemplate, tokenRequest, withParam } from './token.js';
+import { engineTokenUrls, parseBuildingsAccess, terrainTileTemplate, tokenRequest, withParam } from './token.js';
 import { MapStyle, isHostedStyle, styleDefaults } from './style.js';
 
 const BASE = 'https://api.rijwind.com/';
@@ -25,13 +25,9 @@ describe('where a map gets its tile token', () => {
         expect(() => tokenRequest({}, BASE)).toThrow(/apiKey/);
     });
 
-    test('the 3D map gets the key in the query, or the token URLs as given', () => {
+    test('the 3D map gets the key in the query, or the token URL as given', () => {
         expect(engineTokenUrls({ apiKey: 'rw_test_a b' }, BASE)).toEqual({
             tokenUrl: 'https://api.rijwind.com/tiles/v1/token?key=rw_test_a%20b',
-        });
-        expect(engineTokenUrls({ tokenUrl: '/api/v1/demo/tiles-token', trafficTokenUrl: '/api/v1/demo/traffic-token' }, BASE)).toEqual({
-            tokenUrl: '/api/v1/demo/tiles-token',
-            trafficTokenUrl: '/api/v1/demo/traffic-token',
         });
         expect(engineTokenUrls({ tokenUrl: '/t' }, BASE)).toEqual({ tokenUrl: '/t' });
     });
@@ -47,25 +43,6 @@ describe('where a map gets its tile token', () => {
         expect(terrainTileTemplate({ tokenUrl: '/t', terrainTileUrl: '/dem/{z}/{x}/{y}' }, BASE)).toBe('/dem/{z}/{x}/{y}');
         // With a key and an own token URL the key is still not put in a URL the caller didn't ask for.
         expect(terrainTileTemplate({ apiKey: 'k', tokenUrl: '/t' }, BASE)).toBeNull();
-    });
-});
-
-describe('the traffic grant', () => {
-    const grant = { baseUrl: 'https://cdn.rijwind.com/traffic', query: 'token=t&expires=9', expiresAt: 9, countries: ['NL'] };
-
-    test('from a token response (camelCase)', () => {
-        expect(parseTrafficGrant({ url: 'u', traffic: grant })).toEqual(grant);
-    });
-
-    test('bare and snake_case (the demo traffic-token endpoint)', () => {
-        expect(
-            parseTrafficGrant({ base_url: 'https://cdn.rijwind.com/traffic/', query: 'token=t&expires=9', expires_at: 9, countries: ['nl'] }),
-        ).toEqual(grant);
-    });
-
-    test('none in a plain token response', () => {
-        expect(parseTrafficGrant({ url: 'u', expires_at: 1, buildings: { base_url: 'b', query: 'q' } })).toBeNull();
-        expect(parseTrafficGrant(null)).toBeNull();
     });
 });
 

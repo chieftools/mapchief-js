@@ -21,8 +21,7 @@
  *
  * Which renderer:
  * - **rijwind-gl** when the browser has WebGPU, `engine` isn't `'maplibre'`,
- *   and the options are ones the engine draws: a hosted `MapStyle` (the live
- *   traffic layer included).
+ *   and the options are ones the engine draws: a hosted `MapStyle`.
  * - **MapLibre** (`Map` from `@chieftools/mapchief`, unchanged) otherwise — a custom
  *   style, or a MapLibre option the engine would ignore (`hash`,
  *   `maxBounds`, `minPitch` / `maxPitch`, `transformRequest`, a projection
@@ -80,14 +79,12 @@ import {
     engineLanguage,
     engineOptions,
     engineStyleName,
-    engineTraffic,
     engineView,
     type MapChiefLightPreset,
 } from './gl-options.js';
 
 export { LIGHT_PRESETS, DEFAULT_FOV, type MapChiefLightPreset } from './gl-options.js';
 import { engineTokenUrls } from './token.js';
-import type { TrafficOptions } from './traffic.js';
 import type { BuildingsOptions } from './buildings.js';
 import type { MapLanguage } from './language.js';
 
@@ -456,27 +453,6 @@ export type MapChiefGLMap = {
     setFeatureState(target: { source: string; sourceLayer?: string; id: string | number }, state: Record<string, unknown>): MapChiefGLMap;
     removeFeatureState(target: { source: string; sourceLayer?: string; id?: string | number }, key?: string): MapChiefGLMap;
     getFeatureState(target: { source: string; sourceLayer?: string; id: string | number }): Record<string, unknown>;
-    /**
-     * Shows the **live traffic layer** (congestion-coloured roads and incidents), as `Map.enableTraffic`: the same
-     * data, colours, layer ids (`rijwind-traffic-flow-nl`, …) and options. One extra unit per map session, the first
-     * time. Resolves once the layer and its first state are on the map. `setStyle` keeps it.
-     */
-    enableTraffic(options?: TrafficOptions): Promise<void>;
-    /** Hides the traffic layer and stops polling. */
-    disableTraffic(): MapChiefGLMap;
-    /** What the traffic layer holds: countries, the state file shown, segments with a level, incidents, polls. */
-    trafficState(): {
-        enabled: boolean;
-        countries: string[];
-        geometry: Record<string, string>;
-        state: Record<string, string>;
-        segments: number;
-        withLevel: number;
-        incidents: number;
-        polls: number;
-        failures: number;
-        grants: number;
-    };
     queryRenderedFeatures(
         geometry?: Point | [Point, Point] | { layers?: string[]; filter?: unknown },
         options?: { layers?: string[]; filter?: unknown },
@@ -656,9 +632,6 @@ export type MapLibreCompatibleMap = {
     setBuildings(enabled?: boolean | BuildingsOptions): unknown;
     /** Street detail on or off (the engine map; nothing on the standard one). */
     setStreetDetail(enabled?: boolean): unknown;
-    /** The live traffic layer (one extra unit per map session, the first time). */
-    enableTraffic(options?: TrafficOptions): unknown;
-    disableTraffic(): unknown;
     getCanvas(): HTMLCanvasElement;
     getContainer(): HTMLElement;
     remove(): void;
@@ -719,7 +692,6 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
         {
             apiKey: rest.apiKey ?? (config.apiKey || undefined),
             tokenUrl: rest.tokenUrl,
-            trafficTokenUrl: rest.trafficTokenUrl,
         },
         config.baseUrl,
     );
@@ -750,12 +722,8 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
             pitch: rest.pitch ?? 0,
             cooperativeGestures: Boolean(rest.cooperativeGestures),
             options: engineOptions(rest),
-            // The live traffic layer: the engine asks the same endpoint for the grant (`traffic=`, on this session).
-            ...engineTraffic(rest.traffic),
             // Field of view, light preset, camera collision.
             ...view,
-            // (Tests: a clock for animated custom layers, see `@chieftools/mapchief/weather`.)
-            ...(typeof (rest as { _clock?: unknown })._clock === 'function' ? { _clock: (rest as { _clock?: unknown })._clock } : {}),
         });
     } catch (err) {
         if (engine === 'rijwind-gl') throw err;

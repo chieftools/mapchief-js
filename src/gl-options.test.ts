@@ -1,30 +1,19 @@
 import { describe, expect, test } from 'vitest';
 
-import { engineBlocker, engineLanguage, engineStyleName, engineTraffic } from './gl-options.js';
+import { engineBlocker, engineLanguage, engineStyleName } from './gl-options.js';
 import { MapStyle } from './style.js';
 
-describe('createMap: the traffic layer runs on the engine', () => {
-    test('traffic no longer asks for MapLibre', () => {
-        expect(engineBlocker({ container: 'map', traffic: true })).toBeNull();
-        expect(engineBlocker({ container: 'map', style: MapStyle.DARK, traffic: { incidents: false } })).toBeNull();
-        expect(engineBlocker({ container: 'map', style: MapStyle.SATELLITE, traffic: { countries: ['NL'] } })).toBeNull();
-    });
-
-    test('what still needs MapLibre is unchanged', () => {
-        expect(engineBlocker({ container: 'map', style: 'https://example.com/style.json', traffic: true })).toBe('custom style');
-        expect(engineBlocker({ container: 'map', traffic: true, hash: true } as never)).toBe('hash');
-        expect(engineBlocker({ container: 'map', traffic: true, projection: 'globe' } as never)).toBe('projection');
+describe('which options need MapLibre', () => {
+    test('a hosted style runs on the engine', () => {
+        expect(engineBlocker({ container: 'map' })).toBeNull();
+        expect(engineBlocker({ container: 'map', style: MapStyle.SATELLITE })).toBeNull();
         expect(engineBlocker({ container: 'map', projection: 'mercator' } as never)).toBeNull();
     });
 
-    test('the option reaches the engine as given', () => {
-        expect(engineTraffic(undefined)).toEqual({});
-        expect(engineTraffic(false)).toEqual({});
-        expect(engineTraffic(true)).toEqual({ traffic: true });
-        const options = { flow: true, incidents: false, countries: ['NL'], pollIntervalMs: 30000 };
-        expect(engineTraffic(options)).toEqual({ traffic: options });
-        // A copy: later changes to the caller's object don't reach a running layer.
-        expect(engineTraffic(options).traffic).not.toBe(options);
+    test('a custom style, hash or another projection does not', () => {
+        expect(engineBlocker({ container: 'map', style: 'https://example.com/style.json' })).toBe('custom style');
+        expect(engineBlocker({ container: 'map', hash: true } as never)).toBe('hash');
+        expect(engineBlocker({ container: 'map', projection: 'globe' } as never)).toBe('projection');
     });
 });
 

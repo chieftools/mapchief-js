@@ -3,7 +3,6 @@
  * as they are: which options need MapLibre, and what the engine is handed.
  */
 import { MapStyle } from './style.js';
-import type { TrafficOptions } from './traffic.js';
 import type { CreateMapOptions, MapChiefStyleName } from './gl.js';
 
 /** Hosted `MapStyle` URL → the name the engine knows it by. */
@@ -61,15 +60,6 @@ export function engineBlocker(o: CreateMapOptions): string | null {
     const projectionName = typeof projection === 'string' ? projection : (projection?.type ?? projection?.name);
     if (projectionName && projectionName !== 'mercator') return 'projection';
     return null;
-}
-
-/**
- * The `traffic` option as the engine takes it: nothing when it is off, else `{ traffic: true | TrafficOptions }`
- * (`flow`, `incidents`, `countries`, `pollIntervalMs` mean what they mean on `Map`).
- */
-export function engineTraffic(traffic: boolean | TrafficOptions | undefined): { traffic?: true | TrafficOptions } {
-    if (!traffic) return {};
-    return { traffic: traffic === true ? true : { ...traffic } };
 }
 
 /**

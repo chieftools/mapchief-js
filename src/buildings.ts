@@ -493,7 +493,7 @@ export function attachBuildings(map: MaplibreMap, attach: AttachOptions): Buildi
         try {
             if (!attach.options.tilesetUrls) await attach.ensureAccess();
             if (destroyed) return;
-            // Under the labels: same slot as the traffic layer.
+            // Under the labels.
             const beforeId = firstSymbolLayerId(map);
             map.addLayer(customLayer, beforeId);
             addAttribution();

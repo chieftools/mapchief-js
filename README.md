@@ -100,31 +100,6 @@ render cost. Works together with tilted 3D terrain (`setTerrain3D(true)`) —
 the buildings ride on the terrain surface. The required "© building data"
 credit is added to the map automatically.
 
-### Live traffic
-
-Show real-time traffic — congestion-coloured roads plus an incident /
-roadworks overlay — on top of any style:
-
-```ts
-const map = new Map({ container: 'map', center: [4.9, 52.37], zoom: 9, traffic: true });
-
-// …or toggle it at runtime:
-map.enableTraffic();               // all available countries
-map.enableTraffic({ countries: ['NL'], incidents: false });
-map.disableTraffic();
-```
-
-The geometry loads once; a small live-state file is polled about once a
-minute and joined onto the roads client-side (no flicker). Traffic adds
-**1 unit per map session** — one charge no matter how long the map stays
-open, drawn from the same unit pool as everything else. The layer refreshes
-itself and pauses polling while the browser tab is hidden. Required data
-attributions are added to the map's attribution control automatically.
-
-The 3D map (`createMap()`, below) has the same layer:
-`createMap({ …, traffic: true })`, `map.enableTraffic(options)` (a promise
-there) and `map.disableTraffic()` — the same colours, options and layer ids.
-
 ### Custom styles
 
 Pass your own MapLibre style URL or object instead of a `MapStyle`. Anywhere
@@ -285,8 +260,7 @@ What differs:
 - `setLanguage`, `setBuildings` and `setTerrain3D` are `Map`
   only — use `setStyle(name, { language })` and
   `map.setOption('objects3d', false)` (hides buildings and trees);
-- custom layers are WebGPU (`render(pass, args)`), not WebGL — weather layers
-  have a ready-made WebGPU version, see below;
+- custom layers are WebGPU (`render(pass, args)`), not WebGL;
 - labels are drawn in every script (Greek, Cyrillic, Thai, Chinese, Japanese,
   Korean, Hindi, …); Arabic and Hebrew are laid out right to left by the
   engine itself, no RTL plugin needed, so `language: 'local'` shows them where
@@ -299,38 +273,6 @@ nothing), image sources, heatmaps, `line-gradient`,
 `fill-pattern`, box zoom, keyboard navigation, `querySourceFeatures` (throws
 with a clear message); `setTerrain` / `setSky` / `setLight` / `setProjection`
 are ignored with a warning (use `setLightPreset` for the light).
-
-### Weather layers
-
-[Vane](https://github.com/Rijwind/vane) weather layers on either map from
-`createMap()`: `@chieftools/mapchief/weather` returns WebGPU layers for the 3D map and
-Vane's own (WebGL) for the standard map, with the same options and methods.
-`@rijwind/vane` is an optional peer dependency — install it next to the SDK.
-
-```ts
-import { createMap } from '@chieftools/mapchief/gl';
-import { weatherLayers } from '@chieftools/mapchief/weather';
-import { VaneDataset, TEMPERATURE_STOPS, TEMPERATURE_CLIM } from '@rijwind/vane';
-
-const created = await createMap({ container: 'map', center: [5.3, 52.2], zoom: 6 });
-const W = await weatherLayers(created);
-const dataset = await VaneDataset.openLatest('https://…/knmi_harmonie_nl_latest.json');
-
-const temperature = new W.ColormapLayer({
-    id: 'temperature', dataset, variable: 'temperature',
-    colormap: TEMPERATURE_STOPS, clim: TEMPERATURE_CLIM, opacity: 0.7,
-});
-created.map.addLayer(temperature);
-temperature.setTimestep(3.5);                                    // between two forecast steps
-created.map.addLayer(new W.ParticlesLayer({ id: 'wind', dataset })); // moving wind
-created.map.addLayer(new W.ArrowsLayer({ id: 'arrows', dataset }));
-new W.ContoursLayer({ id: 'isobars', dataset, variable: 'pressure_msl' }).addTo(created.map);
-new W.ValuesLayer({ id: 'values', dataset, variable: 'temperature' }).addTo(created.map);
-```
-
-`map.setLayoutProperty(id, 'visibility', 'none')` hides a layer (a hidden
-particle layer stops animating). `ParticlesLayer` also takes a `seed` for a
-repeatable field.
 
 ## Geocoding & routing
 
@@ -478,23 +420,21 @@ server and passes the answer through:
 ```ts
 const { map } = await createMap({
     container: 'map',
-    tokenUrl: '/api/map-tiles-token',        // no apiKey needed
-    trafficTokenUrl: '/api/map-traffic-token', // optional: the traffic grant, if it has its own endpoint
+    tokenUrl: '/api/map-tiles-token',               // no apiKey needed
     terrainTileUrl: '/api/map-terrain/{z}/{x}/{y}', // optional: contour lines on Outdoor
 });
 ```
 
 The map fetches `tokenUrl` with a plain GET and no `Authorization` header
-(cookies only to your own origin), appending `session=` (and `traffic=`
-when the traffic layer asks for its grant, unless `trafficTokenUrl` is
-set). An endpoint on another origin must authenticate the request by its
-URL (a signed URL, say) and allow it with CORS. Billing is unchanged: your
-server's call to `/tiles/v1/token` bills the map session.
+(cookies only to your own origin), appending `session=`. An endpoint on another
+origin must authenticate the request by its URL (a signed URL, say) and allow it
+with CORS. Billing is unchanged: your server's call to `/tiles/v1/token` bills
+the map session.
 
 `setStyle(MapStyle.DARK)` works on both maps `createMap` returns: the
 standard map (the 3D map's fallback) loads the hosted style in the same
-tile session — label language, Outdoor's hillshade and contours, buildings
-and traffic included — and the 3D map takes the `MapStyle` as it takes
+tile session — label language, Outdoor's hillshade and contours and
+buildings included — and the 3D map takes the `MapStyle` as it takes
 `setStyle('dark')`. The 3D map also has the standard map's `setLanguage`
 and `setBuildings`, so code that switches the language or hides the buildings
 runs on either map.
@@ -506,7 +446,6 @@ runs on either map.
 | `@chieftools/mapchief` | `Map`, `MapStyle`, `config`, REST client + types | yes (browser) |
 | `@chieftools/mapchief/client` | REST client + types only | no (Node-safe) |
 | `@chieftools/mapchief/gl` | `createMap`: the WebGPU engine with `Map` as fallback | yes (the fallback); the engine is its own package |
-| `@chieftools/mapchief/weather` | `weatherLayers`: Vane weather layers for either map | no (needs `@rijwind/vane`) |
 | `@chieftools/mapchief/style.css` | map stylesheet | — |
 
 ## Errors

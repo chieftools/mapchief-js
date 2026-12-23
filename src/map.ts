@@ -36,8 +36,7 @@ import {
     type StyleInput,
 } from './style.js';
 import { injectContours, type ContourHandle } from './contours.js';
-import { attachTraffic, type TrafficAccess, type TrafficHandle, type TrafficOptions } from './traffic.js';
-import { parseBuildingsAccess, parseTrafficGrant, terrainTileTemplate, tokenRequest, withParam, type TokenOptions } from './token.js';
+import { parseBuildingsAccess, terrainTileTemplate, tokenRequest, withParam, type TokenOptions } from './token.js';
 import {
     BUILDINGS_MIN_ZOOM,
     intersectsBuildingsCoverage,
@@ -88,7 +87,6 @@ type TokenPayload = {
     satellite_ocean_url?: string;
     satelliteBesUrl?: string;
     satellite_bes_url?: string;
-    traffic?: TrafficAccess;
     buildings?: unknown;
     /** Every satellite / aerial archive in the session, bottom → top. */
     imagery?: Array<ImageryEntry & { url: string }>;
@@ -117,17 +115,8 @@ type ManagedSession = {
     /** Register (once) and return the archive key for one `imagery[]` entry,
      *  refreshed with the session like every other archive. */
     imageryArchiveKey: (id: string) => string;
-    /** Force the first token fetch (lazy). Resolves once a token — and thus
-     *  the traffic grant, if requested — is available. */
+    /** Force the first token fetch (lazy). Resolves once a token is available. */
     ensureToken: () => Promise<void>;
-    /** Ensure the session carries a traffic grant for `param` (`'1'` or a
-     *  country list). If traffic wasn't requested at construction, this
-     *  re-fetches a traffic-enabled token — which is what ticks the +1 unit
-     *  server-side. Resolves once the grant is present. */
-    ensureTraffic: (param: string) => Promise<void>;
-    /** Latest traffic access block, or null when traffic wasn't requested /
-     *  granted. Re-read after each refresh. */
-    trafficAccess: () => TrafficAccess | null;
     /** Latest 3D-buildings access block — always carried by the token
      *  response (free within the session). Re-read after each refresh. */
     buildingsAccess: () => BuildingsAccess | null;
@@ -144,7 +133,6 @@ type ManagedSession = {
 function openSession(
     tokens: TokenOptions,
     protocol: Protocol,
-    initialTraffic: string | null,
 ): ManagedSession {
     // `/tiles/v1/token` with the API key, or the caller's own `tokenUrl` (token.ts).
     const { url: issuerUrl, headers } = tokenRequest(tokens, config.baseUrl);
@@ -165,16 +153,13 @@ function openSession(
     let innerSatelliteOcean: FetchSource | null = null;
     let innerSatelliteBes: FetchSource | null = null;
     let innerSatelliteNl: FetchSource | null = null;
-    let trafficAccess: TrafficAccess | null = null;
     let buildingsAccess: BuildingsAccess | null = null;
     /** Latest `imagery[]`: metadata + signed URL per registry id. */
     let imagery: Array<ImageryEntry & { url: string }> = [];
     /** Archives registered for `imagery[]` entries the hosted styles don't
      *  name (countries added after this SDK version). */
     const imagerySources = new globalThis.Map<string, { key: string; inner: FetchSource | null }>();
-    let traffic = initialTraffic;
     let firstTokenPromise: Promise<void> | null = null;
-    let trafficPromise: Promise<void> | null = null;
     let destroyed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -188,23 +173,13 @@ function openSession(
         satelliteOceanUrl: string | null;
         satelliteBesUrl: string | null;
     }> {
-        let url = withParam(issuerUrl, 'session', sessionId);
-        // The traffic grant rides on the token unless it has its own endpoint (`trafficTokenUrl`).
-        if (traffic && !tokens.trafficTokenUrl) url = withParam(url, 'traffic', traffic);
-        const res = await fetchImpl(url, { headers });
+        const res = await fetchImpl(withParam(issuerUrl, 'session', sessionId), { headers });
         if (!res.ok) {
             throw new Error(`tiles-token returned ${res.status}`);
         }
         const payload = (await res.json()) as TokenPayload;
         const raw = payload.expiresAt ?? payload.expires_at;
-        // The traffic + buildings grants refresh with the session; keep the latest.
-        if (traffic && tokens.trafficTokenUrl) {
-            const grant = await fetchImpl(withParam(tokens.trafficTokenUrl, 'session', sessionId), { headers });
-            if (!grant.ok) throw new Error(`traffic token returned ${grant.status}`);
-            trafficAccess = parseTrafficGrant(await grant.json()) ?? trafficAccess;
-        } else {
-            trafficAccess = parseTrafficGrant(payload) ?? trafficAccess;
-        }
+        // The buildings grant refreshes with the session; keep the latest.
         const buildings = parseBuildingsAccess(payload.buildings);
         buildingsAccess = buildings ?? buildingsAccess;
         // New LoD2 countries' boxes, for the lazy-load gate.
@@ -305,25 +280,6 @@ function openSession(
             })();
         }
         await firstTokenPromise;
-    }
-
-    async function ensureTraffic(param: string): Promise<void> {
-        await ensureToken();
-        if (trafficAccess) return; // already granted (requested at construction)
-        // Not requested at construction — upgrade the session by re-fetching a
-        // traffic-enabled token. The server ticks +1 unit on this first
-        // traffic mint for the session (its own marker); a later refresh with
-        // the same session is free.
-        if (!trafficPromise) {
-            traffic = param;
-            trafficPromise = (async () => {
-                const next = await fetchToken();
-                if (destroyed) return;
-                applyUrls(next);
-                scheduleRefresh(next.expiresAt);
-            })();
-        }
-        await trafficPromise;
     }
 
     const source: Source = {
@@ -434,8 +390,6 @@ function openSession(
         imagery: () => imagery.map(({ url: _url, ...entry }) => entry),
         imageryArchiveKey,
         ensureToken,
-        ensureTraffic,
-        trafficAccess: () => trafficAccess,
         buildingsAccess: () => buildingsAccess,
         destroy: () => {
             destroyed = true;
@@ -460,12 +414,9 @@ export type MapChiefMapOptions = Omit<MlMapOptions, 'style'> & {
     apiKey?: string;
     /** Your own tile-token endpoint instead of `/tiles/v1/token` with the API key: one on your server that holds
      *  the key (so it never reaches the browser), or one that bills nothing. It answers as `/tiles/v1/token` does.
-     *  Fetched with a plain GET, no `Authorization` header (cookies go only to your own origin); `session=` (and
-     *  `traffic=` for the traffic layer) are appended. The same on the 3D map (`createMap`). */
+     *  Fetched with a plain GET, no `Authorization` header (cookies go only to your own origin); `session=` is
+     *  appended. The same on the 3D map (`createMap`). */
     tokenUrl?: string;
-    /** With `tokenUrl`: where the traffic layer gets its grant (`{ baseUrl, query, expiresAt, countries }`, bare or
-     *  as a token response's `traffic` block). Default: `tokenUrl` with `traffic=` added. */
-    trafficTokenUrl?: string;
     /** `{z}/{x}/{y}` terrain tile template for the contour lines (and 3D buildings on 3D terrain). Default: the API
      *  key's `/tiles/v1/terrain`; with `tokenUrl` and no key the map draws no contour lines unless you set this.
      *  */
@@ -483,13 +434,6 @@ export type MapChiefMapOptions = Omit<MlMapOptions, 'style'> & {
      *  terrain data). Off by default, on for `MapStyle.OUTDOOR`. Part of the
      *  same map session, so no extra quota cost. */
     contours?: boolean;
-    /** Show the **live traffic layer** (congestion-coloured roads +
-     *  incidents). `true` enables it for every available country; a
-     *  `TrafficOptions` object narrows it (`{ countries: ['NL'] }`,
-     *  `{ incidents: false }`, …). Adds **1 unit per map session** — the
-     *  layer opts the session into traffic at token time. Toggle later with
-     *  `map.enableTraffic()` / `map.disableTraffic()`. */
-    traffic?: boolean | TrafficOptions;
     /** Show **3D buildings** (real roof shapes) where coverage exists.
      *  **On by default on the Streets colour family** (off on `OUTDOOR` —
      *  pass `true` to opt in there); pass `false` to opt out, or a
@@ -503,15 +447,6 @@ export type MapChiefMapOptions = Omit<MlMapOptions, 'style'> & {
     buildings?: boolean | BuildingsOptions;
 };
 
-
-/** Resolve the constructor `traffic` option to a `?traffic=` query value
- *  (all countries = `1`, or a comma list) or null when it's off. */
-function trafficParam(traffic: boolean | TrafficOptions | undefined): string | null {
-    if (!traffic) return null;
-    if (traffic === true) return '1';
-    const countries = traffic.countries;
-    return countries && countries.length > 0 ? countries.join(',') : '1';
-}
 
 /**
  * Maps whose hosted basemap style has been handed to MapLibre (or failed to
@@ -531,7 +466,6 @@ export function isDarkStyle(style: StyleInput | undefined): boolean {
 
 export class Map extends MaplibreMap {
     #session: ManagedSession;
-    #protocol: Protocol;
     /** `{z}/{x}/{y}` terrain tiles for contours / buildings elevation, or null (token.ts). */
     #terrainTileUrl: string | null;
     #language: string | null;
@@ -543,8 +477,6 @@ export class Map extends MaplibreMap {
     /** The constructor's `terrain` / `contours` / `buildings`, to work out a new hosted style's defaults. */
     #asked: { terrain?: boolean; contours?: boolean; buildings?: boolean | BuildingsOptions };
     #contourHandle: ContourHandle | null = null;
-    #trafficOptions: TrafficOptions | null;
-    #trafficHandle: TrafficHandle | null = null;
     /** `false` = opted out; otherwise the (possibly empty) options object. */
     #buildings: BuildingsOptions | false;
     #buildingsHandle: BuildingsHandle | null = null;
@@ -556,29 +488,24 @@ export class Map extends MaplibreMap {
         const tokens: TokenOptions = {
             apiKey: options.apiKey ?? (config.apiKey || undefined),
             tokenUrl: options.tokenUrl,
-            trafficTokenUrl: options.trafficTokenUrl,
             terrainTileUrl: options.terrainTileUrl,
         };
         // Throws without a key or a token URL.
         tokenRequest(tokens, config.baseUrl);
 
         const protocol = ensureProtocol();
-        // The traffic grant is requested at token time, so resolve the option
-        // before opening the session.
-        const session = openSession(tokens, protocol, trafficParam(options.traffic));
+        const session = openSession(tokens, protocol);
 
         // Boot synchronously with an empty style, then swap in the real one
         // once its JSON is fetched and the archive key is substituted.
         const {
             apiKey: _apiKey,
             tokenUrl: _tokenUrl,
-            trafficTokenUrl: _trafficTokenUrl,
             terrainTileUrl: _terrainTileUrl,
             style: styleInput,
             language,
             terrain,
             contours,
-            traffic,
             buildings,
             attributionControl,
             ...mapOptions
@@ -589,12 +516,10 @@ export class Map extends MaplibreMap {
         const style = styleInput ?? MapStyle.STREETS;
 
         this.#session = session;
-        this.#protocol = protocol;
         this.#terrainTileUrl = terrainTileTemplate(tokens, config.baseUrl);
         this.#language = normalizeLanguage(language ?? config.language ?? DEFAULT_LANGUAGE);
         this.#languageSet = (language ?? config.language) != null;
         this.#asked = { terrain, contours, buildings };
-        this.#trafficOptions = traffic === true ? {} : traffic ? traffic : null;
         const d = styleDefaults(style, this.#asked);
         this.#terrain = d.terrain;
         this.#contours = d.contours;
@@ -625,12 +550,11 @@ export class Map extends MaplibreMap {
         return super.fire(event, properties);
     }
 
-    /** Tears down the map, its tile session (refresh timer + archive), the
-     *  traffic layer, 3D buildings, and any contour protocols. */
+    /** Tears down the map, its tile session (refresh timer + archive),
+     *  3D buildings, and any contour protocols. */
     override remove(): void {
         this.#buildingsHandle?.destroy();
         this.#buildingsHandle = null;
-        this.#trafficHandle?.destroy();
         this.#contourHandle?.destroy();
         this.#session.destroy();
         super.remove();
@@ -701,41 +625,6 @@ export class Map extends MaplibreMap {
 
 
     /**
-     * Show the live **traffic layer** — congestion-coloured roads + an
-     * incident overlay — on top of the basemap. Idempotent (calling it again
-     * updates nothing if already on). The layer was already paid for if
-     * `traffic` was passed to the constructor; enabling it here for the first
-     * time in a session adds **1 unit** to the session. Returns `this`.
-     */
-    enableTraffic(options: TrafficOptions = {}): this {
-        if (this.#trafficHandle) return this;
-        this.#trafficOptions = options;
-        const param = trafficParam(options) ?? '1';
-        const start = () => {
-            if (this.#trafficHandle) return;
-            this.#trafficHandle = attachTraffic(this, {
-                access: () => this.#session.trafficAccess(),
-                ensureAccess: () => this.#session.ensureTraffic(param),
-                protocol: this.#protocol,
-                instanceId: this.#session.archiveKey,
-                options,
-                fetchImpl: config.fetch ?? fetch,
-            });
-        };
-        if (this.isStyleLoaded()) start();
-        else this.once('idle', start);
-        return this;
-    }
-
-    /** Remove the traffic layer (stops polling, drops its sources/layers).
-     *  The unit already spent on the session isn't refunded. Returns `this`. */
-    disableTraffic(): this {
-        this.#trafficHandle?.destroy();
-        this.#trafficHandle = null;
-        return this;
-    }
-
-    /**
      * Switch the basemap label language at runtime — rewrites every name label
      * in place (no restyle, no flicker). `'local'` / `null` returns to native
      * names. Safe to call before the style finishes loading.
@@ -802,8 +691,8 @@ export class Map extends MaplibreMap {
 
     /**
      * MapLibre's `setStyle`; a hosted style (`MapStyle.DARK`, …) is loaded in this map's own tile session, as the
-     * constructor does: the label language, hillshade and contour lines of Outdoor, 3D buildings and the traffic
-     * layer come along, and markers and the camera stay (the 3D map's `setStyle('dark')` does the same). Add your
+     * constructor does: the label language, hillshade and contour lines of Outdoor and 3D buildings come
+     * along, and markers and the camera stay (the 3D map's `setStyle('dark')` does the same). Add your
      * own sources and layers back on `style.load`, as with MapLibre.
      */
     override setStyle(style: Parameters<MaplibreMap['setStyle']>[0], options?: Parameters<MaplibreMap['setStyle']>[1]): this {
@@ -882,12 +771,10 @@ export class Map extends MaplibreMap {
             // style (see `basemapSet`). A full rebuild rather than a diff: the
             // empty bootstrap style has nothing worth keeping, and a rebuild
             // always fires `style.load` for the new style.
-            // A style switch drops the old style's layers, and with them the traffic and buildings layers: their
-            // handles go too, and come back on the new style below.
+            // A style switch drops the old style's layers, and with them the buildings layer: its handle
+            // goes too, and comes back on the new style below.
             const switching = basemapSet.has(this);
             if (switching) {
-                this.#trafficHandle?.destroy();
-                this.#trafficHandle = null;
                 this.#buildingsHandle?.destroy();
                 this.#buildingsHandle = null;
             }
@@ -897,23 +784,6 @@ export class Map extends MaplibreMap {
             // A map that opens already inside coverage never fires a
             // moveend — evaluate the buildings gate once the style settles.
             this.once('idle', () => this.#maybeStartBuildings());
-            // Traffic layers add themselves to the live map (sources + layers
-            // + polling), so wait until the style is applied.
-            if (this.#trafficOptions) {
-                const opts = this.#trafficOptions;
-                const param = trafficParam(opts) ?? '1';
-                this.once('idle', () => {
-                    if ((this as unknown as { _removed?: boolean })._removed === true) return;
-                    this.#trafficHandle ??= attachTraffic(this, {
-                        access: () => this.#session.trafficAccess(),
-                        ensureAccess: () => this.#session.ensureTraffic(param),
-                        protocol: this.#protocol,
-                        instanceId: this.#session.archiveKey,
-                        options: opts,
-                        fetchImpl: config.fetch ?? fetch,
-                    });
-                });
-            }
         } catch (err) {
             // Without a basemap the map behaves as plain MapLibre on the empty
             // style: `load` fires on it as before.

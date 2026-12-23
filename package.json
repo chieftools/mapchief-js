@@ -1,6 +1,6 @@
 {
     "name": "@chieftools/mapchief",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "Maps, 3D maps, geocoding and routing for the web, by Map Chief.",
     "license": "MIT",
     "homepage": "https://docs.chief.tools/developers/mapchief",
@@ -36,10 +36,6 @@
             "types": "./dist/buildings.d.ts",
             "default": "./dist/buildings.js"
         },
-        "./weather": {
-            "types": "./dist/weather.d.ts",
-            "default": "./dist/weather.js"
-        },
         "./style.css": "./dist/style.css",
         "./package.json": "./package.json"
     },
@@ -63,14 +59,6 @@
         "openapi-fetch": "^0.17.0",
         "pmtiles": "^4.0.0",
         "three": "^0.185.0"
-    },
-    "peerDependencies": {
-        "@rijwind/vane": "^0.5.0"
-    },
-    "peerDependenciesMeta": {
-        "@rijwind/vane": {
-            "optional": true
-        }
     },
     "devDependencies": {
         "@types/node": "^24.0.0",
