@@ -1,0 +1,26 @@
+name: tests
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+permissions:
+    contents: read
+
+jobs:
+    tests:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v5
+            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npm run lint
+            - run: npm test
+            - run: npm run build
+            - name: The API client loads in plain Node
+              run: node --input-type=module -e "import { createClient } from '@chieftools/mapchief/client'; createClient({ apiKey: 'rw_test_x' })"

@@ -1,0 +1,31 @@
+/* Map Chief SDK map styles. Re-exports MapLibre's required CSS so you don't
+ * have to know the map library is MapLibre under the hood:
+ *   import "@chieftools/mapchief/style.css";
+ */
+@import 'maplibre-gl/dist/maplibre-gl.css';
+
+/* Dark styles (MapStyle.DARK / BLACK): a dark credit chip, light text, a
+ * light ⓘ. The map container carries `rijwind-dark`. */
+.rijwind-dark .maplibregl-ctrl.maplibregl-ctrl-attrib {
+    background-color: rgba(24, 24, 27, 0.6);
+    color: #e4e4e7;
+}
+@media screen {
+    .rijwind-dark .maplibregl-ctrl-attrib.maplibregl-compact {
+        background-color: #27272a;
+        color: #f4f4f5;
+    }
+}
+.rijwind-dark .maplibregl-ctrl-attrib a {
+    color: rgba(244, 244, 245, 0.85);
+}
+.rijwind-dark .maplibregl-ctrl-attrib a:hover {
+    color: #ffffff;
+}
+.rijwind-dark .maplibregl-ctrl-attrib-button {
+    background-color: rgba(39, 39, 42, 0.6);
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='%23f4f4f5' fill-rule='evenodd' viewBox='0 0 20 20'%3E%3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E");
+}
+.rijwind-dark .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button {
+    background-color: rgba(255, 255, 255, 0.08);
+}
