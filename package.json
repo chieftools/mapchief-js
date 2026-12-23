@@ -1,6 +1,6 @@
 {
     "name": "@chieftools/mapchief",
-    "version": "0.7.2",
+    "version": "0.7.3",
     "description": "Maps, 3D maps, geocoding and routing for the web, by Map Chief.",
     "license": "MIT",
     "homepage": "https://docs.chief.tools/developers/mapchief",
@@ -52,7 +52,7 @@
         "prepublishOnly": "npm run lint && npm test && npm run build"
     },
     "dependencies": {
-        "@chieftools/mapchief-engine": "0.4.2",
+        "@chieftools/mapchief-engine": "0.4.3",
         "3d-tiles-renderer": "^0.4.28",
         "maplibre-contour": "^0.1.0",
         "maplibre-gl": "^5.0.0",
