@@ -23,4 +23,5 @@ jobs:
             - run: npm test
             - run: npm run build
             - name: The API client loads in plain Node
-              run: node --input-type=module -e "import { createClient } from '@chieftools/mapchief/client'; createClient({ apiKey: 'rw_test_x' })"
+              run: |
+                  node --input-type=module -e "import { createClient } from '@chieftools/mapchief/client'; createClient({ apiKey: 'rw_test_x' })"
