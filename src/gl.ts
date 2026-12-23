@@ -89,7 +89,7 @@ import type { BuildingsOptions } from './buildings.js';
 import type { MapLanguage } from './language.js';
 
 /** The version of `@chieftools/mapchief-engine` this release runs (the exact version in package.json). */
-export const RWGL_VERSION = '0.4.1';
+export const RWGL_VERSION = '0.4.2';
 
 export type MapChiefStyleName =
     | 'streets'
