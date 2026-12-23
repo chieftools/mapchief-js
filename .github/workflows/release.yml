@@ -1,0 +1,78 @@
+# Publishes a version to npm and GitHub Packages when its tag (`v1.2.3`) is pushed. Started by hand it only builds.
+# npm trusts this file by name (trusted publishing), so there is no npm token. Renaming it breaks publishing.
+name: release
+
+on:
+    push:
+        tags: ['v*']
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  package-manager-cache: false
+            - name: The tag matches the version
+              if: github.ref_type == 'tag'
+              run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+            - run: npm ci
+            - run: npm run lint
+            - run: npm test
+            - run: npm run build
+            - run: npm pack --ignore-scripts
+            - uses: actions/upload-artifact@v7
+              with:
+                  name: package
+                  path: '*.tgz'
+                  if-no-files-found: error
+
+    # Only these jobs may publish, and they run none of the code above.
+    npm:
+        needs: build
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            id-token: write
+        steps:
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  package-manager-cache: false
+            - uses: actions/download-artifact@v8
+              with:
+                  name: package
+            - run: npm publish ./*.tgz --access public
+
+    github-packages:
+        needs: build
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            packages: write
+        steps:
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  package-manager-cache: false
+            - uses: actions/download-artifact@v8
+              with:
+                  name: package
+            - name: npm publish to GitHub Packages
+              env:
+                  NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > .npmrc
+                  echo '@chieftools:registry=https://npm.pkg.github.com/' >> .npmrc
+                  npm publish ./*.tgz

@@ -22,11 +22,14 @@ npm run build
 
 ## Releasing
 
-1. If the engine changed, publish its new version first. Then update the version
-   in `package.json` and `RWGL_VERSION`, and run `npm install`.
-2. Set the new version in `package.json` and commit it.
-3. Run `npm publish`. It runs the type check, the tests and the build first.
-4. Publish the same version to GitHub Packages, for projects that get
-   `@chieftools` packages from there:
-   `npm publish --@chieftools:registry=https://npm.pkg.github.com/`
-5. Tag the commit with the version, and push the commit and the tag.
+GitHub Actions publishes the package to npm and GitHub Packages
+(`.github/workflows/release.yml`). npm trusts that workflow, so nobody needs an
+npm token.
+
+1. If the engine changed, release it first and wait until npm shows the new
+   version. Then update the version in `package.json` and `RWGL_VERSION`.
+2. Run `npm version <version> --no-git-tag-version`, then `npm install`, and
+   commit.
+3. Push the commit, then the tag: `git tag v<version> && git push origin v<version>`.
+
+npm scans every new version, so it can take a while before you can install it.
