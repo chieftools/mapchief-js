@@ -73,3 +73,26 @@
 .rijwind-dark .maplibregl-ctrl-attrib-button {
     background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='%23f4f4f5' fill-rule='evenodd' viewBox='0 0 20 20'%3E%3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E");
 }
+
+/* Dark buttons on dark styles. The icons are dark drawings: inverted, except while
+ * the location button is on (its blue is the state). */
+@media screen {
+    .rijwind-dark .maplibregl-ctrl-group {
+        background: #27272a;
+    }
+    .rijwind-dark .maplibregl-ctrl-group:not(:empty) {
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+    .rijwind-dark .maplibregl-ctrl-group button + button {
+        border-top-color: rgba(255, 255, 255, 0.12);
+    }
+    .rijwind-dark .maplibregl-ctrl-group button:not(:disabled):hover {
+        background-color: rgba(255, 255, 255, 0.08);
+    }
+    .rijwind-dark
+        .maplibregl-ctrl-group
+        button:not([class*='geolocate-active'], [class*='geolocate-background'])
+        .maplibregl-ctrl-icon {
+        filter: invert(1);
+    }
+}
