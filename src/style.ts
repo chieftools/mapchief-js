@@ -218,7 +218,7 @@ export function isHostedStyle(style: StyleInput | undefined): style is MapStyleV
  * What a hosted style turns on unless the map's options say otherwise: Outdoor bundles hillshade + contour lines;
  * 3D buildings are on for the Streets colour family (every flat theme is a Streets variant) and off for Outdoor and
  * the imagery styles (the photography already shows the real roofs) — the incumbents' split; `buildings: true` opts
- * in. The heavy buildings module only loads once the viewport can show them.
+ * in.
  */
 export function styleDefaults(
     style: StyleInput,

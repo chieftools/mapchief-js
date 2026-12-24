@@ -15,8 +15,6 @@
 // Browser map renderer.
 export { Map, type MapChiefMapOptions, type RijwindMapOptions } from './map.js';
 export { MapStyle, type MapStyleValue, type StyleInput } from './style.js';
-// Type-only (erased at build time): the buildings *renderer* stays a lazy
-// chunk that `Map` imports on demand, or a subpath (`@chieftools/mapchief/buildings`).
 export type { BuildingsOptions, BuildingsHandle, BuildingsAccess } from './buildings.js';
 
 // Shared config (apiKey, baseUrl, fetch).

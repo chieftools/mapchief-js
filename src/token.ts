@@ -15,7 +15,7 @@ export type TokenOptions = {
     apiKey?: string;
     /** Your own tile-token endpoint (see the module docs). */
     tokenUrl?: string;
-    /** `{z}/{x}/{y}` terrain tile template for the elevation contours and 3D buildings on terrain. Default:
+    /** `{z}/{x}/{y}` terrain tile template for the elevation contours. Default:
      *  `/tiles/v1/terrain` with the API key; without a key (with `tokenUrl`) there are no contours. */
     terrainTileUrl?: string;
 };

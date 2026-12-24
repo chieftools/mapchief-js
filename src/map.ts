@@ -38,14 +38,7 @@ import {
 import { injectContours, type ContourHandle } from './contours.js';
 import { keepToken, withSession } from './session.js';
 import { parseBuildingsAccess, terrainTileTemplate, tokenRequest, type TokenOptions } from './token.js';
-import {
-    BUILDINGS_MIN_ZOOM,
-    intersectsBuildingsCoverage,
-    registerBuildingsCoverage,
-} from './buildings-coverage.js';
-// Type-only: the heavy rendering module (three.js) is loaded lazily via a
-// dynamic import the first time the viewport can actually show buildings.
-import type { BuildingsAccess, BuildingsHandle, BuildingsOptions } from './buildings.js';
+import { attachBuildings, type BuildingsAccess, type BuildingsHandle, type BuildingsOptions } from './buildings.js';
 import {
     applyLanguageToStyle,
     DEFAULT_LANGUAGE,
@@ -174,10 +167,7 @@ function openSession(
         const payload = (await res.json()) as TokenPayload;
         const raw = payload.expiresAt ?? payload.expires_at;
         // The buildings grant refreshes with the session; keep the latest.
-        const buildings = parseBuildingsAccess(payload.buildings);
-        buildingsAccess = buildings ?? buildingsAccess;
-        // New LoD2 countries' boxes, for the lazy-load gate.
-        registerBuildingsCoverage(buildings?.coverage);
+        buildingsAccess = parseBuildingsAccess(payload.buildings) ?? buildingsAccess;
         if (Array.isArray(payload.imagery)) {
             imagery = payload.imagery.filter(
                 (e) => typeof e?.id === 'string' && typeof e?.url === 'string',
@@ -380,7 +370,7 @@ export type MapChiefMapOptions = Omit<MlMapOptions, 'style'> & {
      *  Fetched with a plain GET, no `Authorization` header (cookies go only to your own origin); `session=` is
      *  appended. The same on the 3D map (`createMap`). */
     tokenUrl?: string;
-    /** `{z}/{x}/{y}` terrain tile template for the contour lines (and 3D buildings on 3D terrain). Default: the API
+    /** `{z}/{x}/{y}` terrain tile template for the contour lines. Default: the API
      *  key's `/tiles/v1/terrain`; with `tokenUrl` and no key the map draws no contour lines unless you set this.
      *  */
     terrainTileUrl?: string;
@@ -402,10 +392,9 @@ export type MapChiefMapOptions = Omit<MlMapOptions, 'style'> & {
      *  pass `true` to opt in there); pass `false` to opt out, or a
      *  `BuildingsOptions` object to tune (`{ color: '#333' }`,
      *  `{ countries: ['NL'] }`, …).
-     *  Free within the map session (no extra quota cost). The rendering
-     *  module and the buildings load lazily, only when the map is tilted
-     *  in a covered area at street zoom — a flat map, or one elsewhere,
-     *  pays nothing. Works together with 3D terrain (the buildings ride on the terrain mesh); toggle at
+     *  Free within the map session (no extra quota cost). They load once
+     *  the map is tilted at street zoom: a flat map shows and loads none.
+     *  Works together with 3D terrain (the buildings stand on it); toggle at
      *  runtime with `map.setBuildings(...)`. */
     buildings?: boolean | BuildingsOptions;
 };
@@ -429,7 +418,7 @@ export function isDarkStyle(style: StyleInput | undefined): boolean {
 
 export class Map extends MaplibreMap {
     #session: ManagedSession;
-    /** `{z}/{x}/{y}` terrain tiles for contours / buildings elevation, or null (token.ts). */
+    /** `{z}/{x}/{y}` terrain tiles for contours, or null (token.ts). */
     #terrainTileUrl: string | null;
     #language: string | null;
     /** False while the language is only the default: a customer's own style
@@ -443,7 +432,6 @@ export class Map extends MaplibreMap {
     /** `false` = opted out; otherwise the (possibly empty) options object. */
     #buildings: BuildingsOptions | false;
     #buildingsHandle: BuildingsHandle | null = null;
-    #buildingsStarting = false;
     /** Bumped by every `setStyle(MapStyle.…)`: an older style still on its way is dropped. */
     #styleSwitches = 0;
 
@@ -487,8 +475,6 @@ export class Map extends MaplibreMap {
         this.#terrain = d.terrain;
         this.#contours = d.contours;
         this.#buildings = d.buildings;
-        this.on('moveend', this.#maybeStartBuildings);
-        this.on('zoomend', this.#maybeStartBuildings);
 
         void this.#applyStyle(style);
     }
@@ -539,71 +525,25 @@ export class Map extends MaplibreMap {
             color: defaultBuildingsColor(MapStyle.STREETS),
             ...(enabled === true ? {} : enabled),
         };
-        this.#maybeStartBuildings();
+        this.#attachBuildings();
+        this.triggerRepaint();
         return this;
     }
 
-    /** Lazily attach the buildings layer the first time the viewport can
-     *  actually show it: tilted, at street zoom, inside a covered country.
-     *  From straight above roof shapes hardly show, and they are most of the
-     *  data a map loads. Cheap enough to run on every moveend, which also
-     *  fires after tilting. */
-    #maybeStartBuildings = (): void => {
-        if (this.#buildingsHandle || this.#buildingsStarting || this.#buildings === false) return;
-        if ((this as unknown as { _removed?: boolean })._removed === true) return;
-        if (this.getPitch() === 0 || this.getZoom() < BUILDINGS_MIN_ZOOM - 1) return;
-        if (!this.isStyleLoaded()) return;
-        const b = this.getBounds();
-        const view: [number, number, number, number] = [
-            b.getWest(),
-            b.getSouth(),
-            b.getEast(),
-            b.getNorth(),
-        ];
-        if (!intersectsBuildingsCoverage(view, this.#buildings.countries)) return;
-
-        this.#buildingsStarting = true;
-        const opts = this.#buildings;
-        void import('./buildings.js')
-            .then(({ attachBuildings }) => {
-                if (
-                    this.#buildingsHandle ||
-                    this.#buildings === false ||
-                    (this as unknown as { _removed?: boolean })._removed === true
-                ) {
-                    return;
-                }
-                this.#buildingsHandle = attachBuildings(this, {
-                    access: () => this.#session.buildingsAccess(),
-                    ensureAccess: () => this.#session.ensureToken(),
-                    terrainTileUrl: this.#terrainTileUrl,
-                    instanceId: this.#session.archiveKey,
-                    options: opts,
-                    fetchImpl: config.fetch ?? fetch,
-                });
-            })
-            .catch((err) => console.error('mapchief: failed to load 3D buildings module', err))
-            .finally(() => {
-                this.#buildingsStarting = false;
+    /** Put the buildings layer on the hosted style, when it is in. The layer itself loads nothing until the map shows
+     *  buildings. */
+    #attachBuildings(): void {
+        if (this.#buildingsHandle || this.#buildings === false || !basemapSet.has(this) || !this.getStyle()) return;
+        try {
+            this.#buildingsHandle = attachBuildings(this, {
+                access: () => this.#session.buildingsAccess(),
+                ensureAccess: () => this.#session.ensureToken(),
+                instanceId: this.#session.archiveKey,
+                options: () => this.#buildings || {},
             });
-    };
-
-
-    /**
-     * Switch the basemap label language at runtime — rewrites every name label
-     * in place (no restyle, no flicker). `'local'` / `null` returns to native
-     * names. Safe to call before the style finishes loading.
-     */
-    setLanguage(language: MapLanguage | null): this {
-        this.#language = normalizeLanguage(language);
-        this.#languageSet = true;
-        this.#relabel();
-        return this;
-    }
-
-    /** The current label language, or `null` for local/native. */
-    getLanguage(): string | null {
-        return this.#language;
+        } catch (err) {
+            console.error('mapchief: failed to show 3D buildings', err);
+        }
     }
 
     /**
@@ -746,9 +686,7 @@ export class Map extends MaplibreMap {
             basemapSet.add(this);
             super.setStyle(resolved, { diff: false });
             oldContours?.destroy();
-            // A map that opens already inside coverage never fires a
-            // moveend — evaluate the buildings gate once the style settles.
-            this.once('idle', () => this.#maybeStartBuildings());
+            this.once('style.load', () => this.#attachBuildings());
         } catch (err) {
             // Without a basemap the map behaves as plain MapLibre on the empty
             // style: `load` fires on it as before.

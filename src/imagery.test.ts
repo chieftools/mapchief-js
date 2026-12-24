@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { StyleSpecification } from 'maplibre-gl';
 
-import {
-    buildingsCoverage,
-    intersectsBuildingsCoverage,
-    registerBuildingsCoverage,
-} from './buildings-coverage.js';
 import { injectImagery, type ImageryEntry } from './style.js';
 
 /** A trimmed hosted satellite style: the built-in imagery + a vector overlay. */
@@ -31,55 +26,6 @@ const aerial = (id: string, country: string): ImageryEntry => ({
     maxzoom: 19,
     bounds: [2.5, 49.5, 6.4, 51.5],
     attribution: 'Orthophoto © Example',
-});
-
-describe('buildings coverage', () => {
-    test('falls back to the built-in NL box without a token coverage', () => {
-        expect(buildingsCoverage().NL).toEqual([3.2, 50.7, 7.3, 53.6]);
-        expect(intersectsBuildingsCoverage([4.8, 52.3, 4.9, 52.4])).toBe(true);
-        expect(intersectsBuildingsCoverage([13.3, 52.4, 13.5, 52.6])).toBe(false);
-    });
-
-    test('learns new countries from the token response', () => {
-        registerBuildingsCoverage({ de: [5.87, 47.27, 15.04, 55.06], XX: [1, 2], YY: 'nope' });
-
-        expect(buildingsCoverage().DE).toEqual([5.87, 47.27, 15.04, 55.06]);
-        expect(buildingsCoverage().XX).toBeUndefined();
-        expect(intersectsBuildingsCoverage([13.3, 52.4, 13.5, 52.6])).toBe(true);
-        // The token's country list still gates it.
-        expect(intersectsBuildingsCoverage([13.3, 52.4, 13.5, 52.6], ['NL'])).toBe(false);
-    });
-
-    test('a country with only a compact archive is not a tileset country', () => {
-        // The token lists such a country in `buildings.archives`, never in `countries` / `coverage`: the standard
-        // map (which draws tilesets) must not go looking for its tileset.json.
-        const buildings = {
-            baseUrl: 'https://cdn.example.com/buildings',
-            query: 'token=q',
-            countries: ['NL'],
-            coverage: { NL: [3.2, 50.7, 7.3, 53.6] },
-            archives: [
-                {
-                    id: 'buildings-at',
-                    country: 'AT',
-                    url: 'https://cdn.example.com/buildings/archive/AT/buildings-at-0123456789ab.pmtiles',
-                    bounds: [9.53, 46.37, 17.16, 49.02],
-                },
-            ],
-        };
-        registerBuildingsCoverage(buildings.coverage);
-
-        expect(buildingsCoverage().AT).toBeUndefined();
-        // Vienna: no tileset coverage, so the 3D-tiles renderer is never loaded there.
-        expect(intersectsBuildingsCoverage([16.3, 48.1, 16.5, 48.3], buildings.countries)).toBe(false);
-        expect(intersectsBuildingsCoverage([4.8, 52.3, 4.9, 52.4], buildings.countries)).toBe(true);
-    });
-
-    test('ignores a missing coverage field', () => {
-        registerBuildingsCoverage(undefined);
-        registerBuildingsCoverage(null);
-        expect(buildingsCoverage().NL).toBeDefined();
-    });
 });
 
 describe('injectImagery', () => {
