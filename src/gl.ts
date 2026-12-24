@@ -90,7 +90,9 @@ import type { BuildingsOptions } from './buildings.js';
 import type { MapLanguage } from './language.js';
 import type { MapChiefMapLibreMap } from './standard.js';
 export type { MapChiefMapLibreMap } from './standard.js';
-export { MapStyle } from './style.js';
+// Here too, so a page on the engine needs nothing from the main entry: esbuild loads MapLibre with that one.
+export { MapStyle, type MapStyleValue } from './style.js';
+export { config } from './config.js';
 
 /** The version of `@chieftools/mapchief-engine` this release runs (the exact version in package.json). */
 export const RWGL_VERSION = '0.4.4';
