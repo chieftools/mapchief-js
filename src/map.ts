@@ -547,6 +547,23 @@ export class Map extends MaplibreMap {
     }
 
     /**
+     * Switch the basemap label language at runtime — rewrites every name label
+     * in place (no restyle, no flicker). `'local'` / `null` returns to native
+     * names. Safe to call before the style finishes loading.
+     */
+    setLanguage(language: MapLanguage | null): this {
+        this.#language = normalizeLanguage(language);
+        this.#languageSet = true;
+        this.#relabel();
+        return this;
+    }
+
+    /** The current label language, or `null` for local/native. */
+    getLanguage(): string | null {
+        return this.#language;
+    }
+
+    /**
      * Toggle tilted **3D terrain**. Enabling raises relief from the elevation
      * data (adding the terrain source if your style doesn't already have it);
      * disabling flattens the map. Wire this to your own button — it's the
