@@ -236,3 +236,8 @@ export function styleDefaults(
                 : { color: defaultBuildingsColor(style), ...(b === true || b === undefined ? {} : b) },
     };
 }
+
+/** The hosted styles with a dark map, where the map's own chrome (the credit) is drawn dark too. */
+export function isDarkStyle(style: StyleInput | undefined): boolean {
+    return style === MapStyle.DARK || style === MapStyle.BLACK;
+}

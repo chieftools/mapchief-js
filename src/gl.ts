@@ -4,8 +4,7 @@
  * MapLibre `Map` as the automatic fallback.
  *
  * ```ts
- * import { createMap } from "@chieftools/mapchief/gl";
- * import { MapStyle } from "@chieftools/mapchief";
+ * import { createMap, MapStyle } from "@chieftools/mapchief/gl";
  * import "@chieftools/mapchief/style.css"; // for the MapLibre fallback
  *
  * const { renderer, map } = await createMap({
@@ -18,6 +17,8 @@
  * The engine is its own package, `@chieftools/mapchief-engine` (proprietary,
  * shipped compiled), which this one depends on at an exact version. Your
  * bundler gives it its own chunk; browsers without WebGPU never download it.
+ * MapLibre is a chunk of its own too: browsers that run the engine don't
+ * download that one.
  *
  * Which renderer:
  * - **rijwind-gl** when the browser has WebGPU, `engine` isn't `'maplibre'`,
@@ -62,7 +63,6 @@
  * `setCameraCollision(false)` for apps that keep their camera clear of the
  * terrain themselves.
  */
-import { Marker as MaplibreMarker, Popup as MaplibrePopup } from 'maplibre-gl';
 import type {
     AddLayerObject,
     CustomLayerInterface,
@@ -70,8 +70,8 @@ import type {
     PointLike,
 } from 'maplibre-gl';
 import { config } from './config.js';
-import { Map, isDarkStyle, type MapChiefMapOptions } from './map.js';
-import { MapStyle, type MapStyleValue, type StyleInput } from './style.js';
+import type { MapChiefMapOptions } from './map.js';
+import { MapStyle, isDarkStyle, type MapStyleValue, type StyleInput } from './style.js';
 import {
     MAPLIBRE_OPTIONS,
     STYLE_NAMES,
@@ -88,6 +88,9 @@ import { withSession } from './session.js';
 import { engineTokenUrls } from './token.js';
 import type { BuildingsOptions } from './buildings.js';
 import type { MapLanguage } from './language.js';
+import type { MapChiefMapLibreMap } from './standard.js';
+export type { MapChiefMapLibreMap } from './standard.js';
+export { MapStyle } from './style.js';
 
 /** The version of `@chieftools/mapchief-engine` this release runs (the exact version in package.json). */
 export const RWGL_VERSION = '0.4.4';
@@ -500,17 +503,6 @@ export type CreateMapOptions = MapChiefMapOptions & {
     onFallback?: (map: MapChiefMapLibreMap, reason: unknown) => void;
 };
 
-/**
- * The standard map `createMap` falls back to: `Map` from `@chieftools/mapchief`, with maplibre-gl's `Marker` and `Popup`
- * classes on it — so `new map.Marker()` / `new map.Popup()` work whichever map you got.
- */
-export type MapChiefMapLibreMap = Map & {
-    Marker: typeof MaplibreMarker;
-    Popup: typeof MaplibrePopup;
-    /** Does nothing here: the standard map has no street detail. There so code runs on either map. */
-    setStreetDetail(enabled?: boolean): MapChiefMapLibreMap;
-};
-
 export type CreatedMap =
     | { renderer: 'rijwind-gl'; map: MapChiefGLMap }
     | { renderer: 'maplibre'; map: MapChiefMapLibreMap };
@@ -655,20 +647,9 @@ function loadEngine(url?: string): Promise<MapChiefGL> {
     return enginePromise;
 }
 
-/** The standard map, with maplibre-gl's `Marker` / `Popup` on it as the engine map has its own. The engine-only
- *  options stay off it; `fov` is MapLibre's own field of view. */
-function standardMap(
-    options: MapChiefMapOptions & { fov?: number; lightPreset?: string; cameraCollision?: boolean; streetDetail?: boolean },
-): MapChiefMapLibreMap {
-    const { fov, lightPreset: _light, cameraCollision: _collision, streetDetail: _street, ...rest } = options;
-    const map: MapChiefMapLibreMap = Object.assign(new Map(rest), {
-        Marker: MaplibreMarker,
-        Popup: MaplibrePopup,
-        setStreetDetail: () => map,
-    });
-    if (fov !== undefined) map.setVerticalFieldOfView(fov);
-    return map;
-}
+/** The standard map and maplibre-gl under it, in a chunk of their own: a browser that runs the engine never downloads
+ *  them. */
+const loadStandard = () => import('./standard.js');
 
 /**
  * Creates a map with rijwind-gl where the browser has WebGPU, and the
@@ -678,7 +659,7 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
     const { engine = 'auto', engineUrl, onFallback, ...rest } = options;
     // Checked before either map is made: a bad light preset or field of view is the caller's error on both.
     const view = engineView(rest);
-    const maplibre = (): CreatedMap => ({ renderer: 'maplibre', map: standardMap(rest) });
+    const maplibre = async (): Promise<CreatedMap> => ({ renderer: 'maplibre', map: (await loadStandard()).standardMap(rest) });
     const blocker = engine === 'maplibre' ? 'engine: maplibre' : engineBlocker(options);
     const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator && Boolean((navigator as { gpu?: unknown }).gpu);
     if (blocker || !hasGpu) {
@@ -750,22 +731,38 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
         gl.setOption('streetDetail', enabled !== false);
         return gl;
     };
+    let removed = false;
+    gl.on('remove', () => {
+        removed = true;
+    });
+    let replacing = false;
     gl.on('error', (e) => {
         // `engine: 'rijwind-gl'` asked for the engine or nothing: no late swap either; the `error` event is the signal.
-        if (!e.fatal || engine === 'rijwind-gl') return;
-        const cam = (() => {
-            try {
-                // (Not `elevation`: MapLibre takes that as the centre's height above sea level, and its map has no
-                // terrain to stand on.)
-                const { elevation: _elevation, ...c } = gl.getCamera();
-                return { ...c, fov: gl.getVerticalFieldOfView() };
-            } catch {
-                return null;
-            }
-        })();
-        gl.remove();
-        const map = standardMap({ ...rest, ...(cam ?? {}) });
-        onFallback?.(map, e.error);
+        if (!e.fatal || engine === 'rijwind-gl' || replacing) return;
+        replacing = true;
+        loadStandard().then(
+            ({ standardMap }) => {
+                // The page took the map away while MapLibre was loading: nothing to replace.
+                if (removed) return;
+                const cam = (() => {
+                    try {
+                        // (Not `elevation`: MapLibre takes that as the centre's height above sea level, and its map has
+                        // no terrain to stand on.)
+                        const { elevation: _elevation, ...c } = gl.getCamera();
+                        return { ...c, fov: gl.getVerticalFieldOfView() };
+                    } catch {
+                        return null;
+                    }
+                })();
+                gl.remove();
+                const map = standardMap({ ...rest, ...(cam ?? {}) });
+                onFallback?.(map, e.error);
+            },
+            (err: unknown) => {
+                replacing = false;
+                console.error('Map Chief: the standard map could not be loaded', err);
+            },
+        );
     });
     return { renderer: 'rijwind-gl', map: gl };
 }

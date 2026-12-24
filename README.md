@@ -124,8 +124,8 @@ Browsers without WebGPU get the regular `Map` instead, automatically. Full
 guide: [3D maps](https://docs.chief.tools/developers/mapchief/3d-maps).
 
 ```ts
-import { createMap } from '@chieftools/mapchief/gl';
-import { MapStyle, config } from '@chieftools/mapchief';
+import { createMap, MapStyle } from '@chieftools/mapchief/gl';
+import { config } from '@chieftools/mapchief';
 import '@chieftools/mapchief/style.css'; // used by the fallback
 
 config.apiKey = 'rw_live_…';
@@ -162,9 +162,10 @@ const { renderer, map } = await createMap({
   a later GPU loss only fires `error` with `fatal: true`.
 - **Download:** the engine comes along as its own package
   (`@chieftools/mapchief-engine`), so you run exactly the version your lockfile
-  pins and nothing is fetched as code at runtime. Your bundler gives it its own chunk (about 2 MB
+  pins and nothing is fetched as code at runtime. Your bundler gives it its own chunk (about 1.7 MB
   compressed), loaded only when `createMap()` runs in a browser that can use
-  it. Sites with a CSP need `script-src 'wasm-unsafe-eval'`, `worker-src
+  it. MapLibre is a separate chunk too, loaded only when the fallback is
+  needed. Sites with a CSP need `script-src 'wasm-unsafe-eval'`, `worker-src
   blob:` and `connect-src https://cdn.rijwind.com https://api.rijwind.com`
   (map data).
 
@@ -451,7 +452,7 @@ runs on either map.
 | --- | --- | --- |
 | `@chieftools/mapchief` | `Map`, `MapStyle`, `config`, REST client + types | yes (browser) |
 | `@chieftools/mapchief/client` | REST client + types only | no (Node-safe) |
-| `@chieftools/mapchief/gl` | `createMap`: the WebGPU engine with `Map` as fallback | yes (the fallback); the engine is its own package |
+| `@chieftools/mapchief/gl` | `createMap`: the WebGPU engine with `Map` as fallback | only when the fallback is needed; the engine is its own package |
 | `@chieftools/mapchief/style.css` | map stylesheet | — |
 
 ## Errors

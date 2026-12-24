@@ -23,6 +23,7 @@ import { FetchSource, PMTiles, Protocol, type RangeResponse, type Source } from 
 
 import { config } from './config.js';
 import {
+    isDarkStyle,
     BOOTSTRAP_STYLE,
     injectImagery,
     injectTerrain,
@@ -410,11 +411,6 @@ export type MapChiefMapOptions = Omit<MlMapOptions, 'style'> & {
  * constructor may already call the overrides below.
  */
 const basemapSet = new WeakSet<object>();
-
-/** The hosted styles with a dark map, where the map's own chrome (the credit) is drawn dark too. */
-export function isDarkStyle(style: StyleInput | undefined): boolean {
-    return style === MapStyle.DARK || style === MapStyle.BLACK;
-}
 
 export class Map extends MaplibreMap {
     #session: ManagedSession;
