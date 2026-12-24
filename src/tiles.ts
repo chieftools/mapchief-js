@@ -7,9 +7,9 @@
  * archive under a stable key and refreshes the underlying signed URL in the
  * background, so a long-open map keeps working without a restyle or flicker.
  *
- * The session also drives usage billing: the first token for a session costs
- * one unit and refreshes are free, so you're billed per map view, not per
- * tile and not per token.
+ * The session also drives usage billing: a visitor's session costs one unit
+ * per 24 hours, however many maps, pages and tokens it needs, so you're not
+ * billed per tile and not per token.
  *
  * This module is a separate entry point (`@chieftools/mapchief/tiles`) and uses
  * `pmtiles` types only — pass your own `pmtiles` module + `Protocol` instance
@@ -36,8 +36,10 @@
 
 import type { Protocol, RangeResponse, Source } from 'pmtiles';
 
-/** A live tile session: a stable pmtiles archive key plus a background
- *  token-refresh loop. Reference the key in a MapLibre style via
+import { keepToken, withSession } from './session.js';
+
+/** A live tile session: a stable pmtiles archive key whose token is kept
+ *  fresh in the background. Reference the key in a MapLibre style via
  *  `pmtiles://${archiveKey}`; call `destroy()` when you tear the map down. */
 export type TileSession = {
     archiveKey: string;
@@ -63,12 +65,6 @@ export type CreateTileSessionOptions = {
 };
 
 const DEFAULT_BASE_URL = 'https://api.rijwind.com';
-/** Refresh at 80% of the token's lifetime, but never sooner than this floor. */
-const MIN_REFRESH_MS = 15_000;
-/** Retry delay after a failed refresh — the previous URL is valid until it
- *  actually expires, so a transient failure isn't fatal. */
-const REFRESH_RETRY_MS = 30_000;
-
 type TokenPayload = {
     url: string;
     // The API returns camelCase `expiresAt`; accept snake_case too in
@@ -80,12 +76,10 @@ type TokenPayload = {
 async function fetchToken(
     issuerUrl: string,
     apiKey: string,
-    sessionId: string,
     fetchImpl: typeof fetch,
     signal: AbortSignal | undefined,
 ): Promise<{ url: string; expiresAt: number | null }> {
-    const sep = issuerUrl.includes('?') ? '&' : '?';
-    const res = await fetchImpl(`${issuerUrl}${sep}session=${encodeURIComponent(sessionId)}`, {
+    const res = await fetchImpl(issuerUrl, {
         headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
         signal,
     });
@@ -108,61 +102,46 @@ export async function createTileSession(opts: CreateTileSessionOptions): Promise
     }
     const baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '');
     const fetchImpl = opts.fetch ?? fetch;
-    const issuerUrl = `${baseUrl}/tiles/v1/token`;
+    // All maps in a tab share the visitor's session, so they are billed once.
+    const issuerUrl = withSession(`${baseUrl}/tiles/v1/token`);
 
-    // One opaque session id per map instance. The archive key is derived from
-    // it so concurrent maps never collide on the shared protocol. `[a-z0-9-]`
-    // only, so it's safe inside the `pmtiles://<key>/{z}/{x}/{y}` request URL.
-    const sessionId = crypto.randomUUID();
-    const archiveKey = `rijwind-${sessionId}`;
-
-    // The first token must be in hand before MapLibre asks the source for bytes.
-    const first = await fetchToken(issuerUrl, apiKey, sessionId, fetchImpl, signal);
+    // The archive key is the map's own, so concurrent maps never collide on the
+    // shared protocol. `[a-z0-9-]` only, so it's safe inside the
+    // `pmtiles://<key>/{z}/{x}/{y}` request URL.
+    const archiveKey = `rijwind-${crypto.randomUUID()}`;
 
     // Reuse pmtiles' FetchSource for its battle-tested Range / ETag / browser-
     // cache handling, but keep a *stable* getKey() so a token refresh (which
     // changes only the query string) neither invalidates the registered archive
     // nor the cached header / directories. Refresh = mutate `inner.url`.
-    const inner = new pmtiles.FetchSource(first.url);
+    const inner = new pmtiles.FetchSource('');
+    const token = keepToken(async () => {
+        const next = await fetchToken(issuerUrl, apiKey, fetchImpl, signal);
+        inner.url = next.url;
+        return next.expiresAt;
+    });
+
+    // The first token must be in hand before MapLibre asks the source for bytes.
+    try {
+        await token.ready();
+    } catch (err) {
+        token.stop();
+        throw err;
+    }
+
     const source: Source = {
         getKey: () => archiveKey,
-        getBytes: (offset: number, length: number, sig?: AbortSignal, etag?: string): Promise<RangeResponse> =>
-            inner.getBytes(offset, length, sig, etag),
+        getBytes: async (offset: number, length: number, sig?: AbortSignal, etag?: string): Promise<RangeResponse> => {
+            await token.ready();
+            return inner.getBytes(offset, length, sig, etag);
+        },
     };
     protocol.add(new pmtiles.PMTiles(source));
-
-    let destroyed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    function scheduleRefresh(expiresAt: number | null) {
-        if (timer) clearTimeout(timer);
-        if (destroyed || expiresAt == null) return;
-        const msUntilExpiry = expiresAt * 1000 - Date.now();
-        const delay = Math.max(MIN_REFRESH_MS, msUntilExpiry * 0.8);
-        timer = setTimeout(() => void refresh(), delay);
-    }
-
-    async function refresh() {
-        if (destroyed) return;
-        try {
-            const next = await fetchToken(issuerUrl, apiKey, sessionId, fetchImpl, signal);
-            if (destroyed) return;
-            inner.url = next.url;
-            scheduleRefresh(next.expiresAt);
-        } catch (err) {
-            if (destroyed) return;
-            console.error('tile session token refresh failed', err);
-            timer = setTimeout(() => void refresh(), REFRESH_RETRY_MS);
-        }
-    }
-
-    scheduleRefresh(first.expiresAt);
 
     return {
         archiveKey,
         destroy: () => {
-            destroyed = true;
-            if (timer) clearTimeout(timer);
+            token.stop();
             protocol.tiles.delete(archiveKey);
         },
     };

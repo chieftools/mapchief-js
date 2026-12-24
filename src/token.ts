@@ -25,7 +25,7 @@ export function withParam(url: string, name: string, value: string): string {
     return `${url}${url.includes('?') ? '&' : '?'}${name}=${encodeURIComponent(value)}`;
 }
 
-/** What a token request goes to: the URL (before `session=`) and its headers. */
+/** What a token request goes to: the URL (without the session, see session.ts) and its headers. */
 export function tokenRequest(o: TokenOptions, baseUrl: string): { url: string; headers: Record<string, string> } {
     if (o.tokenUrl) return { url: o.tokenUrl, headers: { Accept: 'application/json' } };
     if (!o.apiKey) throw new Error('Map Chief: set config.apiKey or pass apiKey (or tokenUrl) in options');

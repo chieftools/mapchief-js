@@ -37,8 +37,14 @@ session — no extra cost for imagery, terrain, or contours.
 `Map` extends [MapLibre GL JS](https://maplibre.org/), so every MapLibre
 method, event, and option works unchanged — markers, popups, layers, the
 lot. On top, it opens a basemap **tile session** and keeps it fresh in the
-background, so a long-open map keeps working and you're billed once per map
-view, not per tile. You never handle signed URLs or tokens.
+background, so a long-open map keeps working. You're billed once per visitor
+per 24 hours, not per tile. You never handle signed URLs or tokens.
+
+A session follows the visitor through the tab: a reload, the next page, or a
+second map costs nothing extra. For that, the SDK keeps a random id in the
+browser's session storage, which is gone when the tab closes. Set
+`config.keepSession = false` to store nothing; every page load is then a new
+session.
 
 Tear-down is just MapLibre's `remove()` — the tile session is cleaned up
 with it:
@@ -141,8 +147,8 @@ const { renderer, map } = await createMap({
   fires `style.load` again (add your layers there); `load` fires once.
   Listeners, markers, popups and controls stay.
 - **Same billing:** one unit per map session, from the same unit pool. Every
-  `setStyle` switch stays in that session; only a late fallback to the regular
-  `Map` (below) opens a new one.
+  `setStyle` switch and a fallback to the regular `Map` (below) stay in that
+  session.
 - **Labels:** English by default with a local fallback, as on `Map`;
   `language: 'local'` for native names. At runtime:
   `map.setStyle(name, { language: 'de' })` (`null` = native names) — a

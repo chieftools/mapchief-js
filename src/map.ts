@@ -5,7 +5,7 @@
  * works unchanged. On top, it:
  *   - registers the pmtiles protocol (once, process-wide),
  *   - opens a billed tile session and keeps its signed URL fresh in the
- *     background (one unit per map view; refreshes are free),
+ *     background (one unit per visitor per 24 hours; refreshes are free),
  *   - loads one of the ready-made themes (or your own style),
  * all from a single `apiKey`. You never touch signed URLs, sessions, or the
  * pmtiles wiring.
@@ -36,7 +36,8 @@ import {
     type StyleInput,
 } from './style.js';
 import { injectContours, type ContourHandle } from './contours.js';
-import { parseBuildingsAccess, terrainTileTemplate, tokenRequest, withParam, type TokenOptions } from './token.js';
+import { keepToken, withSession } from './session.js';
+import { parseBuildingsAccess, terrainTileTemplate, tokenRequest, type TokenOptions } from './token.js';
 import {
     BUILDINGS_MIN_ZOOM,
     intersectsBuildingsCoverage,
@@ -53,12 +54,6 @@ import {
     normalizeLanguage,
     type MapLanguage,
 } from './language.js';
-
-/** Refresh at 80% of the token's lifetime, but never sooner than this floor. */
-const MIN_REFRESH_MS = 15_000;
-/** Retry delay after a failed refresh — the live URL is valid until it
- *  actually expires, so a transient failure isn't fatal. */
-const REFRESH_RETRY_MS = 30_000;
 
 // MapLibre's pmtiles protocol handler is a process-global singleton:
 // `addProtocol` must run exactly once. Register lazily, reuse the instance.
@@ -135,16 +130,18 @@ function openSession(
     protocol: Protocol,
 ): ManagedSession {
     // `/tiles/v1/token` with the API key, or the caller's own `tokenUrl` (token.ts).
-    const { url: issuerUrl, headers } = tokenRequest(tokens, config.baseUrl);
+    const { url, headers } = tokenRequest(tokens, config.baseUrl);
     const fetchImpl = config.fetch ?? fetch;
-    const sessionId = crypto.randomUUID();
-    const archiveKey = `rijwind-${sessionId}`;
-    const terrainArchiveKey = `rijwind-terrain-${sessionId}`;
-    const satelliteArchiveKey = `rijwind-satellite-${sessionId}`;
-    const satelliteNlArchiveKey = `rijwind-satellite-nl-${sessionId}`;
-    const satelliteBaseArchiveKey = `rijwind-satellite-base-${sessionId}`;
-    const satelliteOceanArchiveKey = `rijwind-satellite-ocean-${sessionId}`;
-    const satelliteBesArchiveKey = `rijwind-satellite-bes-${sessionId}`;
+    // All maps in a tab share the visitor's session; the archives are this map's own.
+    const issuerUrl = withSession(url);
+    const mapId = crypto.randomUUID();
+    const archiveKey = `rijwind-${mapId}`;
+    const terrainArchiveKey = `rijwind-terrain-${mapId}`;
+    const satelliteArchiveKey = `rijwind-satellite-${mapId}`;
+    const satelliteNlArchiveKey = `rijwind-satellite-nl-${mapId}`;
+    const satelliteBaseArchiveKey = `rijwind-satellite-base-${mapId}`;
+    const satelliteOceanArchiveKey = `rijwind-satellite-ocean-${mapId}`;
+    const satelliteBesArchiveKey = `rijwind-satellite-bes-${mapId}`;
 
     let inner: FetchSource | null = null;
     let innerTerrain: FetchSource | null = null;
@@ -159,9 +156,6 @@ function openSession(
     /** Archives registered for `imagery[]` entries the hosted styles don't
      *  name (countries added after this SDK version). */
     const imagerySources = new globalThis.Map<string, { key: string; inner: FetchSource | null }>();
-    let firstTokenPromise: Promise<void> | null = null;
-    let destroyed = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
 
     async function fetchToken(): Promise<{
         url: string;
@@ -173,7 +167,7 @@ function openSession(
         satelliteOceanUrl: string | null;
         satelliteBesUrl: string | null;
     }> {
-        const res = await fetchImpl(withParam(issuerUrl, 'session', sessionId), { headers });
+        const res = await fetchImpl(issuerUrl, { headers });
         if (!res.ok) {
             throw new Error(`tiles-token returned ${res.status}`);
         }
@@ -235,52 +229,22 @@ function openSession(
         }
     }
 
-    function scheduleRefresh(expiresAt: number | null) {
-        if (timer) clearTimeout(timer);
-        if (destroyed || expiresAt == null) return;
-        const msUntilExpiry = expiresAt * 1000 - Date.now();
-        timer = setTimeout(() => void refresh(), Math.max(MIN_REFRESH_MS, msUntilExpiry * 0.8));
-    }
-
-    async function refresh() {
-        if (destroyed) return;
-        try {
-            const next = await fetchToken();
-            if (destroyed) return;
+    const token = keepToken(async () => {
+        const next = await fetchToken();
+        if (inner) {
             applyUrls(next);
-            scheduleRefresh(next.expiresAt);
-        } catch (err) {
-            if (destroyed) return;
-            console.error('mapchief: tile token refresh failed', err);
-            timer = setTimeout(() => void refresh(), REFRESH_RETRY_MS);
+            return next.expiresAt;
         }
-    }
-
-    async function ensureToken(): Promise<void> {
-        if (inner) return;
-        if (!firstTokenPromise) {
-            firstTokenPromise = (async () => {
-                const first = await fetchToken();
-                inner = new FetchSource(first.url);
-                if (first.terrainUrl) innerTerrain = new FetchSource(first.terrainUrl);
-                if (first.satelliteUrl) innerSatellite = new FetchSource(first.satelliteUrl);
-                if (first.satelliteNlUrl) {
-                    innerSatelliteNl = new FetchSource(first.satelliteNlUrl);
-                }
-                if (first.satelliteBaseUrl) {
-                    innerSatelliteBase = new FetchSource(first.satelliteBaseUrl);
-                }
-                if (first.satelliteOceanUrl) {
-                    innerSatelliteOcean = new FetchSource(first.satelliteOceanUrl);
-                }
-                if (first.satelliteBesUrl) {
-                    innerSatelliteBes = new FetchSource(first.satelliteBesUrl);
-                }
-                scheduleRefresh(first.expiresAt);
-            })();
-        }
-        await firstTokenPromise;
-    }
+        inner = new FetchSource(next.url);
+        if (next.terrainUrl) innerTerrain = new FetchSource(next.terrainUrl);
+        if (next.satelliteUrl) innerSatellite = new FetchSource(next.satelliteUrl);
+        if (next.satelliteNlUrl) innerSatelliteNl = new FetchSource(next.satelliteNlUrl);
+        if (next.satelliteBaseUrl) innerSatelliteBase = new FetchSource(next.satelliteBaseUrl);
+        if (next.satelliteOceanUrl) innerSatelliteOcean = new FetchSource(next.satelliteOceanUrl);
+        if (next.satelliteBesUrl) innerSatelliteBes = new FetchSource(next.satelliteBesUrl);
+        return next.expiresAt;
+    });
+    const ensureToken = token.ready;
 
     const source: Source = {
         getKey: () => archiveKey,
@@ -351,7 +315,7 @@ function openSession(
         const existing = imagerySources.get(id);
         if (existing) return existing.key;
         const slot: { key: string; inner: FetchSource | null } = {
-            key: `rijwind-img-${id.replace(/[^a-z0-9-]/gi, '')}-${sessionId}`,
+            key: `rijwind-img-${id.replace(/[^a-z0-9-]/gi, '')}-${mapId}`,
             inner: null,
         };
         imagerySources.set(id, slot);
@@ -392,8 +356,7 @@ function openSession(
         ensureToken,
         buildingsAccess: () => buildingsAccess,
         destroy: () => {
-            destroyed = true;
-            if (timer) clearTimeout(timer);
+            token.stop();
             protocol.tiles.delete(archiveKey);
             protocol.tiles.delete(terrainArchiveKey);
             protocol.tiles.delete(satelliteArchiveKey);

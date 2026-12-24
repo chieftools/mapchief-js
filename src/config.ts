@@ -24,6 +24,9 @@ export type MapChiefConfig = {
     /** Default map label language: a code like `'en'` (the default) shows that
      *  language with a local fallback; `'local'` shows native names. */
     language?: MapLanguage;
+    /** Keep the visitor's map session in the tab's session storage, so a reload or the next page is not billed as
+     *  a new session (default). `false` stores nothing in the browser: every page load is a new session. */
+    keepSession?: boolean;
 };
 
 export const config: MapChiefConfig = {

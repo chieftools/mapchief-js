@@ -101,7 +101,7 @@ type AttachOptions = {
     /** Latest signed access block — re-read on every tile request so
      *  background token refreshes flow through. */
     access: () => BuildingsAccess | null;
-    /** Forces the session's first token fetch (which carries the block). */
+    /** Resolves once the session has a token that can be used (which carries the block). */
     ensureAccess: () => Promise<void>;
     /** `{z}/{x}/{y}` URL template for terrain DEM tiles (Terrarium WebP),
      *  used to sample the local ground elevation. Optional — without it the
@@ -320,13 +320,15 @@ export function attachBuildings(map: MaplibreMap, attach: AttachOptions): Buildi
     };
 
     /** Appends the (current) signed query to every tileset request, so
-     *  background token refreshes flow through mid-session. */
+     *  background token refreshes flow through mid-session. Signed at the
+     *  fetch, which waits for a new token when the last one expired. */
     const signedQueryPlugin = {
         name: 'rijwind-signed-query',
-        preprocessURL: (url: string): string => {
+        fetchData: async (url: string, options?: RequestInit): Promise<Response> => {
+            await attach.ensureAccess();
             const query = attach.access()?.query;
-            if (!query || url.includes('token_path=')) return url;
-            return url + (url.includes('?') ? '&' : '?') + query;
+            const signed = !query || url.includes('token_path=') ? url : url + (url.includes('?') ? '&' : '?') + query;
+            return fetch(signed, options);
         },
     };
 

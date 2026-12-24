@@ -84,6 +84,7 @@ import {
 } from './gl-options.js';
 
 export { LIGHT_PRESETS, DEFAULT_FOV, type MapChiefLightPreset } from './gl-options.js';
+import { withSession } from './session.js';
 import { engineTokenUrls } from './token.js';
 import type { BuildingsOptions } from './buildings.js';
 import type { MapLanguage } from './language.js';
@@ -711,9 +712,9 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
         gl = await pkg.createRijwindMap(container, {
             ...passed,
             ...(engineUrl ? { baseUrl: engineUrl } : {}),
-            // The engine fetches the token itself (one `session=` for every map the handle builds, so a style switch
-            // into another family is billed once): the key rides in the query, or `tokenUrl` is the caller's own.
-            ...tokens,
+            // The engine fetches the token itself: the key rides in the query, or `tokenUrl` is the caller's own. It
+            // names the visitor's session, as every other map in this tab does.
+            tokenUrl: withSession(tokens.tokenUrl),
             style: STYLE_NAMES[(rest.style as string | undefined) ?? MapStyle.STREETS],
             language: engineLanguage(language),
             center: Array.isArray(center) ? center : center ? [center.lng, center.lat] : [0, 0],
