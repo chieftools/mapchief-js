@@ -89,7 +89,8 @@ through the tile token, without an SDK update), the map shows **3D buildings
 with real roof shapes** — measured models, not extruded boxes. They're **on
 by default** on the Streets colour family (`OUTDOOR` goes without — pass
 `buildings: true` to opt in there): pan into a covered city at street zoom
-(14+) and tilt the map. Free within the map session.
+(14+) and tilt the map. A flat map shows and loads none, also with
+`buildings: true`. Free within the map session.
 
 ```ts
 // on by default — nothing to enable. Opt out:
@@ -100,9 +101,9 @@ map.setBuildings(false);
 map.setBuildings({ color: '#334155' });
 ```
 
-The rendering module (three.js) loads lazily, only when the viewport actually
-reaches a covered country at street zoom — maps elsewhere pay zero bundle and
-render cost. Works together with tilted 3D terrain (`setTerrain3D(true)`) —
+The rendering module (three.js) and the buildings load lazily, only when the
+map is tilted in a covered country at street zoom — other maps pay zero bundle
+and render cost. Works together with tilted 3D terrain (`setTerrain3D(true)`) —
 the buildings ride on the terrain surface. The required "© building data"
 credit is added to the map automatically.
 

@@ -403,9 +403,9 @@ export type MapChiefMapOptions = Omit<MlMapOptions, 'style'> & {
      *  `BuildingsOptions` object to tune (`{ color: '#333' }`,
      *  `{ countries: ['NL'] }`, …).
      *  Free within the map session (no extra quota cost). The rendering
-     *  module loads lazily, only when the map actually reaches a covered
-     *  area at street zoom — maps elsewhere pay nothing. Works together
-     *  with 3D terrain (the buildings ride on the terrain mesh); toggle at
+     *  module and the buildings load lazily, only when the map is tilted
+     *  in a covered area at street zoom — a flat map, or one elsewhere,
+     *  pays nothing. Works together with 3D terrain (the buildings ride on the terrain mesh); toggle at
      *  runtime with `map.setBuildings(...)`. */
     buildings?: boolean | BuildingsOptions;
 };
@@ -525,8 +525,8 @@ export class Map extends MaplibreMap {
 
     /**
      * Toggle **3D buildings** at runtime. `true` (or an options object)
-     * enables them where coverage exists; `false` removes them. Free within
-     * the map session. Returns `this`.
+     * enables them where coverage exists, once the map is tilted; `false`
+     * removes them. Free within the map session. Returns `this`.
      */
     setBuildings(enabled: boolean | BuildingsOptions = true): this {
         if (enabled === false) {
@@ -544,12 +544,14 @@ export class Map extends MaplibreMap {
     }
 
     /** Lazily attach the buildings layer the first time the viewport can
-     *  actually show it: street zoom, inside a covered country, no 3D
-     *  terrain. Cheap enough to run on every moveend. */
+     *  actually show it: tilted, at street zoom, inside a covered country.
+     *  From straight above roof shapes hardly show, and they are most of the
+     *  data a map loads. Cheap enough to run on every moveend, which also
+     *  fires after tilting. */
     #maybeStartBuildings = (): void => {
         if (this.#buildingsHandle || this.#buildingsStarting || this.#buildings === false) return;
         if ((this as unknown as { _removed?: boolean })._removed === true) return;
-        if (this.getZoom() < BUILDINGS_MIN_ZOOM - 1) return;
+        if (this.getPitch() === 0 || this.getZoom() < BUILDINGS_MIN_ZOOM - 1) return;
         if (!this.isStyleLoaded()) return;
         const b = this.getBounds();
         const view: [number, number, number, number] = [

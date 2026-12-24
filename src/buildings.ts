@@ -393,7 +393,8 @@ export function attachBuildings(map: MaplibreMap, attach: AttachOptions): Buildi
         },
         render(_gl, args: CustomRenderMethodInput) {
             if (destroyed || !renderer || !scene || !renderCamera || !tilesCamera) return;
-            if (map.getZoom() < minZoom - 0.5) return;
+            // A flat map draws and loads none: from straight above roof shapes hardly show.
+            if (map.getPitch() === 0 || map.getZoom() < minZoom - 0.5) return;
             const b = map.getBounds();
             const view: [number, number, number, number] = [
                 b.getWest(),
