@@ -4,9 +4,9 @@
  */
 
 /** The version of this package (the one in package.json). */
-export const SDK_VERSION = '0.9.0';
+export const SDK_VERSION = '0.10.0';
 
-/** The `client` parameter: `mapchief-js/0.9.0`, for a map followed by its renderer: `,maplibre/5.24.2`. */
+/** The `client` parameter: `mapchief-js/0.10.0`, for a map followed by its renderer: `,maplibre/5.24.2`. */
 export function clientName(renderer?: 'engine' | 'maplibre', version?: string): string {
     const sdk = `mapchief-js/${SDK_VERSION}`;
     if (!renderer) return sdk;

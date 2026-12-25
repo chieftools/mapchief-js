@@ -1,6 +1,6 @@
 {
     "name": "@chieftools/mapchief",
-    "version": "0.9.0",
+    "version": "0.10.0",
     "description": "Maps, 3D maps, geocoding and routing for the web, by Map Chief.",
     "license": "MIT",
     "homepage": "https://docs.chief.tools/developers/mapchief",
