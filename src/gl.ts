@@ -95,7 +95,7 @@ export { MapStyle, type MapStyleValue } from './style.js';
 export { config } from './config.js';
 
 /** The version of `@chieftools/mapchief-engine` this release runs (the exact version in package.json). */
-export const RWGL_VERSION = '0.4.4';
+export const RWGL_VERSION = '0.5.0';
 
 export type MapChiefStyleName =
     | 'streets'
