@@ -37,6 +37,8 @@
 import type { Protocol, RangeResponse, Source } from 'pmtiles';
 
 import { keepToken, withSession } from './session.js';
+import { withParam } from './token.js';
+import { clientName } from './version.js';
 
 /** A live tile session: a stable pmtiles archive key whose token is kept
  *  fresh in the background. Reference the key in a MapLibre style via
@@ -103,7 +105,7 @@ export async function createTileSession(opts: CreateTileSessionOptions): Promise
     const baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '');
     const fetchImpl = opts.fetch ?? fetch;
     // All maps in a tab share the visitor's session, so they are billed once.
-    const issuerUrl = withSession(`${baseUrl}/tiles/v1/token`);
+    const issuerUrl = withSession(withParam(`${baseUrl}/tiles/v1/token`, 'client', clientName()));
 
     // The archive key is the map's own, so concurrent maps never collide on the
     // shared protocol. `[a-z0-9-]` only, so it's safe inside the

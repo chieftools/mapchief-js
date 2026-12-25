@@ -28,8 +28,8 @@ npm token.
 
 1. If the engine changed, release it first and wait until npm shows the new
    version. Then update the version in `package.json` and `RWGL_VERSION`.
-2. Run `npm version <version> --no-git-tag-version`, then `npm install`, and
-   commit.
+2. Run `npm version <version> --no-git-tag-version`, then `npm install`. Set the
+   same version in `src/version.ts`, and commit.
 3. Push the commit, then the tag: `git tag v<version> && git push origin v<version>`.
 
 npm scans every new version, so it can take a while before you can install it.

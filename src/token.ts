@@ -35,6 +35,11 @@ export function tokenRequest(o: TokenOptions, baseUrl: string): { url: string; h
     };
 }
 
+/** Our token endpoint with the SDK version and renderer on it (version.ts). The caller's own `tokenUrl` stays as it is. */
+export function withClient(o: TokenOptions, url: string, client: string): string {
+    return o.tokenUrl ? url : withParam(url, 'client', client);
+}
+
 /** The token endpoint as the 3D map takes it (it fetches the token itself, so the key rides in the query). */
 export function engineTokenUrls(o: TokenOptions, baseUrl: string): { tokenUrl: string } {
     return { tokenUrl: o.tokenUrl ?? withParam(tokenRequest(o, baseUrl).url, 'key', o.apiKey!) };

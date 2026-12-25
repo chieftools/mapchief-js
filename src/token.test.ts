@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { engineTokenUrls, parseBuildingsAccess, terrainTileTemplate, tokenRequest, withParam } from './token.js';
+import { engineTokenUrls, parseBuildingsAccess, terrainTileTemplate, tokenRequest, withClient, withParam } from './token.js';
 import { MapStyle, isHostedStyle, styleDefaults } from './style.js';
 
 const BASE = 'https://api.rijwind.com/';
@@ -30,6 +30,14 @@ describe('where a map gets its tile token', () => {
             tokenUrl: 'https://api.rijwind.com/tiles/v1/token?key=rw_test_a%20b',
         });
         expect(engineTokenUrls({ tokenUrl: '/t' }, BASE)).toEqual({ tokenUrl: '/t' });
+    });
+
+    test('only our own endpoint hears the SDK version', () => {
+        const client = 'mapchief-js/1.2.3,engine/0.5.0';
+        expect(withClient({ apiKey: 'k' }, 'https://api.rijwind.com/tiles/v1/token?key=k', client)).toBe(
+            'https://api.rijwind.com/tiles/v1/token?key=k&client=mapchief-js%2F1.2.3%2Cengine%2F0.5.0',
+        );
+        expect(withClient({ apiKey: 'k', tokenUrl: '/t?sig=x' }, '/t?sig=x', client)).toBe('/t?sig=x');
     });
 
     test('query parameters are appended to a URL with or without a query', () => {

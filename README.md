@@ -446,6 +446,14 @@ buildings included — and the 3D map takes the `MapStyle` as it takes
 and `setBuildings`, so code that switches the language or hides the buildings
 runs on either map.
 
+### SDK version
+
+Requests to the Map Chief API carry a `client` parameter with the version of this
+package and, for a map, what draws it: `mapchief-js/0.10.0,maplibre/5.24.2`. We
+count these per account and day, so we know which versions are still in use before
+we change something. No visitor data is stored with them. Your own `tokenUrl` doesn't get
+the parameter, and neither do tiles.
+
 ## Entry points
 
 | Import | Contains | Pulls in MapLibre? |

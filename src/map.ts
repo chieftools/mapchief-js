@@ -18,7 +18,7 @@
  * const map = new Map({ container: "map", style: MapStyle.STREETS, center: [4.9, 52.37], zoom: 10 });
  * ```
  */
-import { Map as MaplibreMap, addProtocol, type MapOptions as MlMapOptions } from 'maplibre-gl';
+import { Map as MaplibreMap, addProtocol, getVersion, type MapOptions as MlMapOptions } from 'maplibre-gl';
 import { FetchSource, PMTiles, Protocol, type RangeResponse, type Source } from 'pmtiles';
 
 import { config } from './config.js';
@@ -38,7 +38,8 @@ import {
 } from './style.js';
 import { injectContours, type ContourHandle } from './contours.js';
 import { keepToken, withSession } from './session.js';
-import { parseBuildingsAccess, terrainTileTemplate, tokenRequest, type TokenOptions } from './token.js';
+import { parseBuildingsAccess, terrainTileTemplate, tokenRequest, withClient, type TokenOptions } from './token.js';
+import { clientName } from './version.js';
 import { attachBuildings, type BuildingsAccess, type BuildingsHandle, type BuildingsOptions } from './buildings.js';
 import {
     applyLanguageToStyle,
@@ -127,7 +128,7 @@ function openSession(
     const { url, headers } = tokenRequest(tokens, config.baseUrl);
     const fetchImpl = config.fetch ?? fetch;
     // All maps in a tab share the visitor's session; the archives are this map's own.
-    const issuerUrl = withSession(url);
+    const issuerUrl = withSession(withClient(tokens, url, clientName('maplibre', getVersion())));
     const mapId = crypto.randomUUID();
     const archiveKey = `rijwind-${mapId}`;
     const terrainArchiveKey = `rijwind-terrain-${mapId}`;

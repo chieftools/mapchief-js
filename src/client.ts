@@ -11,10 +11,11 @@
  * (`https://api.rijwind.com/openapi.json`). Regenerate with `npm run gen-types`.
  */
 
-import createOpenApiClient from 'openapi-fetch';
+import createOpenApiClient, { createQuerySerializer } from 'openapi-fetch';
 
 import { config } from './config.js';
 import type { paths } from './types.js';
+import { clientName } from './version.js';
 
 export type MapChiefClientOptions = {
     /** Plaintext API key. Defaults to `config.apiKey`. */
@@ -51,12 +52,16 @@ export function createClient(options: MapChiefClientOptions = {}) {
         throw new Error('createClient: set config.apiKey or pass apiKey in options');
     }
 
+    const serializeQuery = createQuerySerializer();
     const client = createOpenApiClient<paths>({
         baseUrl: options.baseUrl ?? config.baseUrl,
         fetch: options.fetch ?? config.fetch,
         headers: {
             Authorization: `Bearer ${apiKey}`,
         },
+        // Every call says which SDK version it comes from.
+        querySerializer: (query) =>
+            [serializeQuery(query), `client=${encodeURIComponent(clientName())}`].filter(Boolean).join('&'),
     });
 
     return {

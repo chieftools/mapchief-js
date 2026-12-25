@@ -85,7 +85,8 @@ import {
 
 export { LIGHT_PRESETS, DEFAULT_FOV, type MapChiefLightPreset } from './gl-options.js';
 import { withSession } from './session.js';
-import { engineTokenUrls } from './token.js';
+import { engineTokenUrls, withClient } from './token.js';
+import { clientName } from './version.js';
 import type { BuildingsOptions } from './buildings.js';
 import type { MapLanguage } from './language.js';
 import type { MapChiefMapLibreMap } from './standard.js';
@@ -475,6 +476,8 @@ export type MapChiefGLMap = {
 };
 
 type MapChiefGL = {
+    /** The engine's own version (one from `engineUrl` can be another than `RWGL_VERSION`). */
+    VERSION?: string;
     supported(): Promise<{ ok: boolean; reason?: string }>;
     createRijwindMap(container: HTMLElement, opts: Record<string, unknown>): Promise<MapChiefGLMap>;
 };
@@ -697,7 +700,7 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
             ...(engineUrl ? { baseUrl: engineUrl } : {}),
             // The engine fetches the token itself: the key rides in the query, or `tokenUrl` is the caller's own. It
             // names the visitor's session, as every other map in this tab does.
-            tokenUrl: withSession(tokens.tokenUrl),
+            tokenUrl: withSession(withClient(rest, tokens.tokenUrl, clientName('engine', pkg.VERSION))),
             style: STYLE_NAMES[(rest.style as string | undefined) ?? MapStyle.STREETS],
             language: engineLanguage(language),
             center: Array.isArray(center) ? center : center ? [center.lng, center.lat] : [0, 0],
