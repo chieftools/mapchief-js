@@ -153,8 +153,8 @@ const { renderer, map } = await createMap({
   `map.setStyle(name, { language: 'de' })` (`null` = native names) — a
   `setStyle` like any other, so your layers come back from `style.load`.
 - **Fallback to the regular `Map`:** a custom style, the MapLibre
-  options `hash`, `maxBounds`, `minPitch` / `maxPitch`, `transformRequest`, a
-  projection other than mercator, or `engine: 'maplibre'`. If the engine loses
+  options `hash`, `maxBounds`, `transformRequest`, a projection other than
+  mercator, or `engine: 'maplibre'`. If the engine loses
   the GPU for good after it started, a regular `Map` takes its place in the
   same container and `onFallback(map, reason)` is called. `engine:
   'rijwind-gl'` turns both off: start-up rejects instead of falling back, and
@@ -169,11 +169,54 @@ const { renderer, map } = await createMap({
   blob:` and `connect-src https://cdn.rijwind.com https://api.rijwind.com`
   (map data).
 
+**Switch parts of it on or off.** Everything has a default that looks good, and
+every part can be set at the start or changed later, on every style:
+
+```ts
+const { map } = await createMap({
+    container: 'map',
+    style: MapStyle.HYBRID,
+    buildings: 'textured',            // on Hybrid there are none by default
+    terrain3D: { exaggeration: 1.5 }, // higher mountains
+    shadows: false,
+    lightPreset: 'auto',              // follows the sun
+});
+map.setBuildings(false);
+```
+
+| Option | Default | Later |
+|---|---|---|
+| `buildings`: `false`, `true` (the style's own look), `'plain'` or `'textured'` (windows, doors; on satellite the photo on the roof) | plain; none on Satellite and Hybrid, where `true` is textured | `setBuildings(…)` |
+| `trees` | on, and off with `buildings: false` unless you set it; Satellite and Hybrid have none | `setTrees(…)` |
+| `terrain3D`: `false` or `{ exaggeration }` | on | `setTerrain3D(on, exaggeration)` |
+| `terrain`: relief shading on flat ground | on Outdoor | |
+| `shadows`, `ambientOcclusion` (soft shading in corners) | on | `setShadows(…)`, `setAmbientOcclusion(…)` |
+| `streetDetail`: road surfaces, markings, signs and street furniture, close up and per country | on | `setStreetDetail(…)` |
+| `contours`: contour lines | on Outdoor | `setOption('contours', …)` |
+| `minPitch`, `maxPitch` | 0 and 85 | `setMinPitch(…)`, `setMaxPitch(…)` |
+| `lightPreset` | the style's own | `setLightPreset(…)` |
+| `flat`: a 2D map, all of the above off and no tilt | `false` | the methods above |
+
+What is off is not loaded and takes no memory. Your own layers and markers stay
+when you flip a switch, and the switches stay when you change the style.
+
+For a **2D map**, pass `flat: true`; what you set beside it wins (`flat: true,
+maxPitch: 60`). A 2D / 3D button uses the methods:
+
+```ts
+const show3D = (on: boolean) =>
+    map.setBuildings(on).setTerrain3D(on).setMaxPitch(on ? null : 0);
+```
+
+The fallback `Map` takes the same options and has the same methods, so your code
+runs on both. It honours `buildings`, `terrain3D` (off unless you ask for it),
+`terrain`, `contours` and the tilt limits, and ignores the rest.
+
 **Your MapLibre code runs on it as it is.** Swap `new Map(options)` for
 `(await createMap(options)).map` and the rest of your code stays the same:
 
-- the options `bounds` + `fitBoundsOptions`, `minZoom` / `maxZoom`, the gesture
-  switches (`dragRotate: false`, `touchPitch: false`, …, `interactive`,
+- the options `bounds` + `fitBoundsOptions`, `minZoom` / `maxZoom`, `minPitch` /
+  `maxPitch`, the gesture switches (`dragRotate: false`, `touchPitch: false`, …, `interactive`,
   `cooperativeGestures`) and `attributionControl` (shown by default,
   `{ compact: true }` honoured);
 - `addSource` / `addLayer` (GeoJSON — inline or by URL, `generateId`,
@@ -204,7 +247,7 @@ const { renderer, map } = await createMap({
     zoom: 13.5,
     pitch: 65,
     fov: 20,              // vertical field of view in degrees (default 36.87)
-    lightPreset: 'dusk',  // 'dawn' | 'day' | 'dusk' | 'night', on every style
+    lightPreset: 'dusk',  // 'dawn' | 'day' | 'dusk' | 'night' | 'auto' | 'system'
 });
 if (renderer === 'rijwind-gl') {
     map.setLightPreset('night', { duration: 2000 }); // eased; 0 = at once
@@ -228,16 +271,27 @@ if (renderer === 'rijwind-gl') {
   `setStyle(name, { lightPreset })`. Mapbox's
   `setConfigProperty('basemap', 'lightPreset', name)` works too. The fallback
   `Map` has no presets and shows the style as it is.
+- **Light by itself:** `lightPreset: 'auto'` (or `setLightPreset('auto')`) shows
+  dawn, day, dusk or night by where the sun is now at the map's centre, and moves
+  along with the clock and the map. `'system'` is night when the visitor's
+  device is in dark mode and day otherwise. Both last across `setStyle` until you
+  set one of the four; Dark and Black stay night maps. The event `lightpreset`
+  (`e.lightPreset`) tells you when the light changes, to give your own layers
+  other colours; `getLightPreset()` is the light now and `getLightMode()` is
+  `'auto'`, `'system'` or `'fixed'`. To combine them, or to follow another place,
+  use `sunLightPreset(lngLat, date?)`:
+
+  ```ts
+  // Night for visitors in dark mode, the sun for everyone else:
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  map.setLightPreset(dark ? 'night' : 'auto');
+  ```
 - **Camera:** `cameraPosition()`, `queryTerrainElevation(lngLat)` and
   `getCamera().elevation`. By default the engine keeps the camera out of the
   terrain and buildings, and keeps its view of the centre clear (the zoom can
   change by itself for a few frames); `cameraCollision: false` or
   `map.setCameraCollision(false)` leaves the camera exactly where you put it,
   for an app that keeps it clear itself.
-- **Street detail** (road surfaces, markings, cycle lanes, signs, street
-  furniture, close up and per country) is on by default;
-  `streetDetail: false` or `map.setStreetDetail(false)` leaves it out. The
-  fallback `Map` has none.
 
 **TypeScript:** `map` is a union of the two map types, and TypeScript can't
 call overloaded methods such as `on` on a union. Type it as
@@ -264,9 +318,9 @@ What differs:
 
 - maplibre-gl's own `Marker` class and `ScaleControl` don't work on the engine
   map (use `new map.Marker()`);
-- `setLanguage`, `setBuildings` and `setTerrain3D` are `Map`
-  only — use `setStyle(name, { language })` and
-  `map.setOption('objects3d', false)` (hides buildings and trees);
+- `setBuildings({ color })`: the engine draws the buildings in its own colours;
+- `setTerrain3D(true)` is the real height; on the fallback `Map` it is 1.2 times
+  that, unless you give the exaggeration;
 - custom layers are WebGPU (`render(pass, args)`), not WebGL;
 - labels are drawn in every script (Greek, Cyrillic, Thai, Chinese, Japanese,
   Korean, Hindi, …); Arabic and Hebrew are laid out right to left by the

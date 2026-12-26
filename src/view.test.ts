@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { DEFAULT_FOV, FOV_RANGE, LIGHT_PRESETS, engineOptions, engineView } from './gl-options.js';
+import { DEFAULT_FOV, FOV_RANGE, LIGHT_PRESETS, engineFeatures, engineView, withFlat } from './gl-options.js';
 
 describe('createMap: field of view, light preset and camera collision reach the engine', () => {
     test('nothing given, nothing passed', () => {
@@ -22,21 +22,62 @@ describe('createMap: field of view, light preset and camera collision reach the 
         expect(() => engineView({ lightPreset: 'noon' })).toThrow(/dawn, day, dusk, night/);
     });
 
+    test('a light that follows the sun or the visitor is not a preset yet', () => {
+        expect(engineView({ lightPreset: 'auto' })).toEqual({});
+        expect(engineView({ lightPreset: 'system' })).toEqual({});
+    });
+
     test('camera collision is a switch', () => {
         expect(engineView({ cameraCollision: false })).toEqual({ cameraCollision: false });
         expect(engineView({ cameraCollision: true })).toEqual({ cameraCollision: true });
     });
 });
 
-describe('createMap: what is on unless switched off', () => {
-    test('buildings and street detail are on by default', () => {
-        expect(engineOptions({})).toEqual({});
-        expect(engineOptions({ buildings: true, streetDetail: true })).toEqual({});
+describe('createMap: the switches of the 3D map', () => {
+    test('nothing given: everything as the style has it', () => {
+        expect(engineFeatures(withFlat({}))).toEqual({ options: {} });
     });
 
-    test('either can be switched off', () => {
-        expect(engineOptions({ streetDetail: false })).toEqual({ streetDetail: false });
-        expect(engineOptions({ buildings: false })).toEqual({ objects3d: false });
-        expect(engineOptions({ buildings: false, streetDetail: false })).toEqual({ objects3d: false, streetDetail: false });
+    test('each switch reaches the engine under its own name', () => {
+        expect(engineFeatures({ trees: false, shadows: false, ambientOcclusion: false, streetDetail: false, contours: true })).toEqual({
+            trees: false,
+            shadows: false,
+            ambientOcclusion: false,
+            options: { streetDetail: false, contours: true },
+        });
+    });
+
+    test("buildings: on, off or a look; the standard map's options are just on", () => {
+        const of = (buildings: never) => engineFeatures({ buildings }).buildings;
+        const looks = [true, false, 'plain', 'textured', { color: '#334155' }] as never[];
+        expect(looks.map(of)).toEqual([true, false, 'plain', 'textured', true]);
+        expect(() => of('glass' as never)).toThrow(/plain/);
+        expect(() => of(null as never)).toThrow(/plain/);
+    });
+
+    test("terrain: 3D ground on or off, or higher; the standard map's `terrain` is relief shading", () => {
+        const of = (terrain3D: never) => engineFeatures({ terrain3D }).terrain3D;
+        const grounds = [true, false, {}, { exaggeration: 1.5 }] as never[];
+        expect(grounds.map(of)).toEqual([{ exaggeration: 1 }, false, { exaggeration: 1 }, { exaggeration: 1.5 }]);
+        for (const e of [0, 11, '2', Number.NaN]) expect(() => of({ exaggeration: e } as never)).toThrow(/exaggeration/);
+        expect(engineFeatures({ terrain: false })).toEqual({ hillshade: false, options: {} });
+    });
+
+    test('flat switches everything off, except what is asked for beside it', () => {
+        expect(engineFeatures(withFlat({ flat: true }))).toEqual({
+            buildings: false,
+            trees: false,
+            terrain3D: false,
+            shadows: false,
+            ambientOcclusion: false,
+            options: { streetDetail: false },
+        });
+        expect(withFlat({ flat: true }).maxPitch).toBe(0);
+        expect(withFlat({ flat: true, buildings: 'textured', maxPitch: 60, trees: undefined })).toMatchObject({
+            buildings: 'textured',
+            maxPitch: 60,
+            trees: false,
+        });
+        expect(withFlat({ flat: false, trees: true })).toEqual({ trees: true });
     });
 });

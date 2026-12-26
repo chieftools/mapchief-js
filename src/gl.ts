@@ -25,8 +25,7 @@
  *   and the options are ones the engine draws: a hosted `MapStyle`.
  * - **MapLibre** (`Map` from `@chieftools/mapchief`, unchanged) otherwise — a custom
  *   style, or a MapLibre option the engine would ignore (`hash`,
- *   `maxBounds`, `minPitch` / `maxPitch`, `transformRequest`, a projection
- *   other than mercator) — and when
+ *   `maxBounds`, `transformRequest`, a projection other than mercator) — and when
  *   the engine fails to start, or later loses its GPU device for good: then
  *   the engine map is removed, a MapLibre map takes its place in the same
  *   container at the same camera, and `onFallback(map)` tells you. With
@@ -42,7 +41,7 @@
  *
  * MapLibre code runs on the engine map with only the constructor swapped
  * (`new Map(options)` → `(await createMap(options)).map`): the MapLibre
- * options `bounds` + `fitBoundsOptions`, `minZoom` / `maxZoom`, the gesture
+ * options `bounds` + `fitBoundsOptions`, `minZoom` / `maxZoom`, `minPitch` / `maxPitch`, the gesture
  * switches (`dragRotate`, `touchPitch`, …, `interactive`) and
  * `attributionControl` are honoured; the map has MapLibre's camera methods
  * (`fitBounds`, `getZoom`, `zoomIn`, …), interaction handlers
@@ -55,6 +54,10 @@
  * `icon-image` its own pictures. A MapLibre method the engine doesn't have yet
  * says so (looks such as `setSky` / `setTerrain` are ignored with a warning;
  * `querySourceFeatures` throws).
+ *
+ * Every part of the 3D map can be switched, at the start and later: buildings (plain or textured), trees, terrain,
+ * shadows, street detail, contour lines, tilt (see {@link CreateMapOptions}); `flat: true` makes it a 2D map. The light
+ * can follow the sun or the visitor's dark mode (`lightPreset: 'auto'` / `'system'`).
  *
  * The engine map also has a field of view (`fov` option,
  * MapLibre's `setVerticalFieldOfView`), light presets on every hosted style
@@ -71,23 +74,29 @@ import type {
 } from 'maplibre-gl';
 import { config } from './config.js';
 import type { MapChiefMapOptions } from './map.js';
-import { MapStyle, isDarkStyle, type MapStyleValue, type StyleInput } from './style.js';
+import { MapStyle, type MapStyleValue } from './style.js';
+import { lightFor, watchLight, type MapChiefLightMode } from './light.js';
 import {
     MAPLIBRE_OPTIONS,
     STYLE_NAMES,
     engineBlocker,
+    engineBuildings,
+    engineFeatures,
     engineLanguage,
-    engineOptions,
     engineStyleName,
     engineView,
+    followsLight,
+    withFlat,
+    type MapChiefBuildings,
+    type MapChiefLight,
     type MapChiefLightPreset,
 } from './gl-options.js';
 
-export { LIGHT_PRESETS, DEFAULT_FOV, type MapChiefLightPreset } from './gl-options.js';
+export { LIGHT_PRESETS, DEFAULT_FOV, type MapChiefBuildings, type MapChiefLight, type MapChiefLightPreset } from './gl-options.js';
+export { sunLightPreset, type MapChiefLightMode } from './light.js';
 import { withSession } from './session.js';
 import { engineTokenUrls, withClient } from './token.js';
 import { clientName } from './version.js';
-import type { BuildingsOptions } from './buildings.js';
 import type { MapLanguage } from './language.js';
 import type { MapChiefMapLibreMap } from './standard.js';
 export type { MapChiefMapLibreMap } from './standard.js';
@@ -195,6 +204,8 @@ export type MapChiefGLEvent = {
     features?: MapChiefGLFeature[];
     fatal?: boolean;
     error?: unknown;
+    /** On `lightpreset`: the light that now shows. */
+    lightPreset?: MapChiefLightPreset;
 };
 
 /** MapLibre's `Marker` / `Popup` API, drawn by the engine (`new map.Marker(opts).setLngLat(ll).addTo(map)`). */
@@ -293,17 +304,23 @@ export type MapChiefGLMap = {
      *  so `setStyle(MapStyle.DARK)` runs on either map `createMap` returns. */
     setStyle(
         name: MapChiefStyleName | MapStyleValue,
-        opts?: { language?: string | null; camera?: Partial<Camera>; duration?: number; lightPreset?: MapChiefLightPreset },
+        opts?: { language?: string | null; camera?: Partial<Camera>; duration?: number; lightPreset?: MapChiefLight },
     ): Promise<void>;
     /**
      * The light: `'dawn'`, `'day'`, `'dusk'` or `'night'`, on every hosted style (Outdoor at dusk,
      * Satellite at night, …). Eases over `duration` ms (default 1200; 0 = at once). Kept until the next `setStyle`,
      * which shows that style's own light (Dark and Black are `'night'`, the others `'day'`) unless `setStyle` is given a
      * `lightPreset` too. Mapbox's `setConfigProperty('basemap', 'lightPreset', name)` does the same.
+     *
+     * `'auto'` follows the sun at the map's centre and `'system'` the visitor's dark mode, both across `setStyle`,
+     * until you set one of the four (Dark and Black stay `'night'`).
      */
-    setLightPreset(name: MapChiefLightPreset, opts?: { duration?: number }): MapChiefGLMap;
-    /** The light preset shown (or being eased to). */
+    setLightPreset(name: MapChiefLight, opts?: { duration?: number }): MapChiefGLMap;
+    /** The light preset shown (or being eased to): with `'auto'` and `'system'` the one of the moment. Another one
+     *  fires `lightpreset`. */
     getLightPreset(): MapChiefLightPreset;
+    /** What decides the light: `'auto'`, `'system'`, or `'fixed'` (the style, or the preset you set). */
+    getLightMode(): MapChiefLightMode;
     /** Mapbox Standard's names for the light preset: `setConfigProperty('basemap', 'lightPreset', name)` is
      *  `setLightPreset(name)`; other properties are ignored with a warning. */
     setConfigProperty(importId: string, key: string, value: unknown): MapChiefGLMap;
@@ -331,16 +348,34 @@ export type MapChiefGLMap = {
      */
     setCameraCollision(on: boolean): MapChiefGLMap;
     getCameraCollision(): boolean;
-    /** Style options, e.g. `objects3d` (3D buildings + trees). */
+    /** Style options, e.g. `contours` (contour lines). */
     setOption(name: string, value: boolean | string): void;
     /** The label language, as on the standard map: a code like `'en'`, or `'local'` / null for local names.
      *  Resolves once the labels are redrawn. */
     setLanguage(language: string | null): Promise<void>;
     /** The label language, null for local names. */
     getLanguage(): string | null;
-    /** 3D buildings (and trees) on or off, as on the standard map: `false` turns them off; `true` or an options
-     *  object turns them on (the engine draws the buildings' own colours, so `color` is the standard map's only). */
-    setBuildings(enabled?: boolean | Record<string, unknown>): MapChiefGLMap;
+    /**
+     * 3D buildings: `false` for none, `true` in the style's own look (textured on Satellite and Hybrid, plain on the
+     * others), or `'plain'` / `'textured'`. This and the switches below are kept across `setStyle`, and what you
+     * added to the map stays. Trees go along unless you set them yourself. (An options object is `true` here: its
+     * `color` is the standard map's.)
+     */
+    setBuildings(enabled?: MapChiefBuildings): MapChiefGLMap;
+    /** What the buildings are on this style: `false`, `'plain'` or `'textured'`. */
+    getBuildings(): false | 'plain' | 'textured';
+    /** Trees on or off, whatever the buildings are (Satellite and Hybrid have none). */
+    setTrees(enabled?: boolean): MapChiefGLMap;
+    /** 3D terrain on, `exaggeration` times its height (default 1), or off: flat ground, and no elevation is loaded. */
+    setTerrain3D(enabled?: boolean, exaggeration?: number): MapChiefGLMap;
+    /** `{ exaggeration }`, or null on flat ground. */
+    getTerrain3D(): { exaggeration: number } | null;
+    /** Shadows on or off. */
+    setShadows(enabled?: boolean): MapChiefGLMap;
+    getShadows(): boolean;
+    /** The soft shading where walls, trees and ground meet, on or off (phones never draw it). */
+    setAmbientOcclusion(enabled?: boolean): MapChiefGLMap;
+    getAmbientOcclusion(): boolean;
     /** Street detail on or off (`createMap`'s `streetDetail`), kept across style changes. */
     setStreetDetail(enabled?: boolean): MapChiefGLMap;
     /** The labels on screen now: their text, where, the fonts they are drawn in (`"local"`: the device's, for
@@ -396,6 +431,11 @@ export type MapChiefGLMap = {
     getMaxZoom(): number;
     setMinZoom(z?: number | null): MapChiefGLMap;
     setMaxZoom(z?: number | null): MapChiefGLMap;
+    getMinPitch(): number;
+    getMaxPitch(): number;
+    /** The tilt limits in degrees (0 and 85 at most; null for those). `setMaxPitch(0)` keeps the map seen from above. */
+    setMinPitch(p?: number | null): MapChiefGLMap;
+    setMaxPitch(p?: number | null): MapChiefGLMap;
     zoomTo(zoom: number, o?: CameraOptions): Promise<boolean>;
     zoomIn(o?: CameraOptions): Promise<boolean>;
     zoomOut(o?: CameraOptions): Promise<boolean>;
@@ -482,16 +522,48 @@ type MapChiefGL = {
     createRijwindMap(container: HTMLElement, opts: Record<string, unknown>): Promise<MapChiefGLMap>;
 };
 
-export type CreateMapOptions = MapChiefMapOptions & {
+/** What `createMap` takes: the standard map's options, and the switches of the 3D map. Each switch has a good default,
+ *  works on every hosted style, and has a method to change it later. */
+export type CreateMapOptions = Omit<MapChiefMapOptions, 'buildings'> & {
     /** `'auto'` (default): rijwind-gl where it can run, else MapLibre.
      *  `'maplibre'`: always MapLibre. `'rijwind-gl'`: the engine or an error. */
     engine?: 'auto' | 'maplibre' | 'rijwind-gl';
     /** Load the engine from this URL instead of the copy inside this package (e.g. one you host). Advanced: that
      *  copy is not integrity-checked, so only use a URL you control. */
     engineUrl?: string;
-    /** The light preset to start in (`'dawn'`, `'day'`, `'dusk'`, `'night'`): on the engine map, any hosted style;
-     *  the MapLibre fallback has none and shows the style as it is. */
-    lightPreset?: MapChiefLightPreset;
+    /**
+     * A 2D map: no buildings, trees, terrain, shadows or street detail, and no tilt. It loads and keeps far less, and
+     * you still get what you ask for beside it (`flat: true, maxPitch: 60`). For a 2D / 3D button, use the methods:
+     * `map.setBuildings(false).setTerrain3D(false).setMaxPitch(0)`.
+     */
+    flat?: boolean;
+    /**
+     * 3D buildings with their real shapes: `false` for none, `true` in the style's own look (textured on Satellite and
+     * Hybrid, plain on the others), or `'plain'` / `'textured'` (windows, doors, and on the satellite styles the photo
+     * on the roof). Default: plain, and none on Satellite and Hybrid. An options object tunes the fallback map's, and
+     * is `true` here. Later: `map.setBuildings(...)`.
+     */
+    buildings?: MapChiefBuildings;
+    /** Trees, on unless `false` or without buildings; `true` keeps them when `buildings` is `false`. Satellite and
+     *  Hybrid have none, nor has the fallback map. Later: `map.setTrees(...)`. */
+    trees?: boolean;
+    /** 3D terrain: on unless `false` (flat ground, no elevation is loaded); `{ exaggeration: 1.5 }` makes it higher. The
+     *  fallback map has it only when you ask for it here. Later: `map.setTerrain3D(...)`. (`terrain`, from the standard
+     *  map, is the relief shading drawn on flat ground.) */
+    terrain3D?: boolean | { exaggeration?: number };
+    /** Shadows of buildings, trees and mountains: on unless `false`. The fallback map has none. Later:
+     *  `map.setShadows(...)`. */
+    shadows?: boolean;
+    /** The soft shading where walls, trees and ground meet: on unless `false`. The fallback map has none. Later:
+     *  `map.setAmbientOcclusion(...)`. */
+    ambientOcclusion?: boolean;
+    /**
+     * The light, on any hosted style: `'dawn'`, `'day'`, `'dusk'` or `'night'`; `'auto'` for that of the sun at the
+     * map's centre, as it moves; or `'system'` for night when the visitor's device is in dark mode and day otherwise.
+     * Default: the style's own (Dark and Black are night maps, also with `'auto'` and `'system'`; the others day). The
+     * fallback map has none and shows the style as it is. Later: `map.setLightPreset(...)`.
+     */
+    lightPreset?: MapChiefLight;
     /** The vertical field of view in degrees (MapLibre's `setVerticalFieldOfView`; default 36.87). Both maps honour
      *  it. */
     fov?: number;
@@ -624,10 +696,20 @@ export type MapLibreCompatibleMap = {
     resize(): unknown;
     /** A hosted style (`MapStyle.DARK`, …), in the same tile session. */
     setStyle(style: MapStyleValue): unknown;
+    /** The light: a preset, `'auto'` or `'system'` (the engine map; nothing on the standard one). */
+    setLightPreset(name: MapChiefLight, opts?: { duration?: number }): unknown;
     /** The label language: a code like `'en'`, or `'local'`. */
     setLanguage(language: MapLanguage | null): unknown;
-    /** 3D buildings on (`true`, or options) or off (`false`). */
-    setBuildings(enabled?: boolean | BuildingsOptions): unknown;
+    /** 3D buildings on (`true`, options, or a look the engine map has: `'plain'`, `'textured'`) or off (`false`). */
+    setBuildings(enabled?: MapChiefBuildings): unknown;
+    /** 3D terrain on or off, `exaggeration` times its height. */
+    setTerrain3D(enabled: boolean, exaggeration?: number): unknown;
+    /** Trees, shadows and soft shading on or off (the engine map; nothing on the standard one). */
+    setTrees(enabled?: boolean): unknown;
+    setShadows(enabled?: boolean): unknown;
+    setAmbientOcclusion(enabled?: boolean): unknown;
+    setMinPitch(p?: number | null): unknown;
+    setMaxPitch(p?: number | null): unknown;
     /** Street detail on or off (the engine map; nothing on the standard one). */
     setStreetDetail(enabled?: boolean): unknown;
     getCanvas(): HTMLCanvasElement;
@@ -661,9 +743,11 @@ const loadStandard = () => import('./standard.js');
  * MapLibre `Map` everywhere else. See the module docs.
  */
 export async function createMap(options: CreateMapOptions): Promise<CreatedMap> {
-    const { engine = 'auto', engineUrl, onFallback, ...rest } = options;
-    // Checked before either map is made: a bad light preset or field of view is the caller's error on both.
+    const { engine = 'auto', engineUrl, onFallback, ...given } = options;
+    const rest = withFlat(given);
+    // Checked before either map is made: a bad light preset, field of view or switch is the caller's error on both.
     const view = engineView(rest);
+    const features = engineFeatures(rest);
     const maplibre = async (): Promise<CreatedMap> => ({ renderer: 'maplibre', map: (await loadStandard()).standardMap(rest) });
     const blocker = engine === 'maplibre' ? 'engine: maplibre' : engineBlocker(options);
     const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator && Boolean((navigator as { gpu?: unknown }).gpu);
@@ -685,10 +769,13 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
     // English with a local fallback unless told otherwise, as `new Map()` does.
     const language = rest.language ?? config.language ?? 'en';
 
+    const center = (rest.center ?? [0, 0]) as [number, number] | { lng: number; lat: number };
+    const style = STYLE_NAMES[(rest.style as string | undefined) ?? MapStyle.STREETS];
+    let light: MapChiefLightMode = followsLight(rest.lightPreset) ? rest.lightPreset : 'fixed';
+
     let gl: MapChiefGLMap;
     try {
         const pkg = await loadEngine(engineUrl);
-        const center = rest.center as [number, number] | { lng: number; lat: number } | undefined;
         // MapLibre's options the engine honours, as given (see the module docs).
         const passed: Record<string, unknown> = {};
         for (const k of MAPLIBRE_OPTIONS) {
@@ -701,37 +788,69 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
             // The engine fetches the token itself: the key rides in the query, or `tokenUrl` is the caller's own. It
             // names the visitor's session, as every other map in this tab does.
             tokenUrl: withSession(withClient(rest, tokens.tokenUrl, clientName('engine', pkg.VERSION))),
-            style: STYLE_NAMES[(rest.style as string | undefined) ?? MapStyle.STREETS],
+            style,
             language: engineLanguage(language),
-            center: Array.isArray(center) ? center : center ? [center.lng, center.lat] : [0, 0],
+            center: Array.isArray(center) ? center : [center.lng, center.lat],
             zoom: rest.zoom ?? 0,
             bearing: rest.bearing ?? 0,
             pitch: rest.pitch ?? 0,
             cooperativeGestures: Boolean(rest.cooperativeGestures),
-            options: engineOptions(rest),
+            ...features,
             // Field of view, light preset, camera collision.
             ...view,
+            ...(light === 'fixed' ? {} : { lightPreset: lightFor(light, style, center) }),
         });
     } catch (err) {
         if (engine === 'rijwind-gl') throw err;
         return maplibre();
     }
-    // The credit's dark chip on the dark styles, as on the standard map (style.css).
-    const darkFor = (s: unknown) => isDarkStyle(s as StyleInput) || s === 'dark' || s === 'black';
-    container.classList.toggle('rijwind-dark', darkFor(rest.style ?? MapStyle.STREETS));
+    // The credit's dark chip on a dark map, as on the standard one (style.css): Dark and Black, and any other at night.
+    const chip = () => container.classList.toggle('rijwind-dark', gl.getLightPreset() === 'night');
+    chip();
+    gl.on('lightpreset', chip);
+
+    // The light that follows the sun or the visitor.
+    const setLightPreset = gl.setLightPreset.bind(gl);
+    const follow = (opts?: { duration?: number }) => {
+        if (light === 'fixed') return;
+        const preset = lightFor(light, gl.getStyle().name, gl.getCenter());
+        if (preset !== gl.getLightPreset()) setLightPreset(preset, opts);
+    };
+    let stopWatching: (() => void) | null = null;
+    const setLight = (mode: MapChiefLightMode) => {
+        light = mode;
+        stopWatching?.();
+        stopWatching = mode === 'fixed' ? null : watchLight(gl, () => follow());
+    };
+    setLight(light);
+    // (`bounds` may have put the centre somewhere else.)
+    follow({ duration: 0 });
+    gl.on('remove', () => setLight('fixed'));
+    gl.getLightMode = () => light;
+    gl.setLightPreset = (name, opts) => {
+        if (!followsLight(name)) {
+            setLightPreset(name, opts);
+            setLight('fixed');
+            return gl;
+        }
+        setLight(name);
+        follow(opts);
+        return gl;
+    };
+
     const setStyle = gl.setStyle.bind(gl);
     gl.setStyle = (name, opts) => {
         const engineName = engineStyleName(name);
-        container.classList.toggle('rijwind-dark', darkFor(engineName));
-        return setStyle(engineName, opts);
+        const asked = opts?.lightPreset;
+        if (asked) setLight(followsLight(asked) ? asked : 'fixed');
+        if (light === 'fixed') return setStyle(engineName, opts);
+        return setStyle(engineName, { ...opts, lightPreset: lightFor(light, engineName, opts?.camera?.center ?? gl.getCenter()) });
     };
-    // The standard map's language and buildings switches, on the engine map (so code runs on either map).
-    gl.setLanguage = (lang) => setStyle(gl.getStyle().name, { language: engineLanguage(lang) });
+    // The standard map's switches, on the engine map (so code runs on either map). The language keeps the light.
+    gl.setLanguage = (lang) => setStyle(gl.getStyle().name, { language: engineLanguage(lang), lightPreset: gl.getLightPreset() });
     gl.getLanguage = () => gl.getStyle().language ?? null;
-    gl.setBuildings = (enabled = true) => {
-        gl.setOption('objects3d', enabled !== false);
-        return gl;
-    };
+    const setBuildings = gl.setBuildings.bind(gl);
+    gl.setBuildings = (enabled = true) => setBuildings(engineBuildings(enabled));
     gl.setStreetDetail = (enabled = true) => {
         gl.setOption('streetDetail', enabled !== false);
         return gl;

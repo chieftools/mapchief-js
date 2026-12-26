@@ -8,6 +8,7 @@ describe('which options need MapLibre', () => {
         expect(engineBlocker({ container: 'map' })).toBeNull();
         expect(engineBlocker({ container: 'map', style: MapStyle.SATELLITE })).toBeNull();
         expect(engineBlocker({ container: 'map', projection: 'mercator' } as never)).toBeNull();
+        expect(engineBlocker({ container: 'map', minPitch: 10, maxPitch: 60 })).toBeNull();
     });
 
     test('a custom style, hash or another projection does not', () => {
