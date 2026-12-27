@@ -4,6 +4,72 @@
  */
 
 export interface paths {
+    "/boundaries/v1": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search areas
+         * @description Find countries, regions, municipalities, and neighborhoods, by name or as a list. Use at least one of `country`, `type`, `name`, or `within`.
+         *
+         *     **Counts as:** 1 API request for each page of at most 100 areas.
+         */
+        get: operations["boundaries_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/boundaries/v1/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Areas at a position
+         * @description Find every area at a pair of coordinates, such as the country, province, and municipality.
+         *
+         *     **Counts as:** 1 API request.
+         */
+        get: operations["boundaries_lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/boundaries/v1/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an area
+         * @description Get one area with its outline.
+         *
+         *     **Counts as:** 1 API request.
+         */
+        get: operations["boundaries_show"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/directions-matrix/v1": {
         parameters: {
             query?: never;
@@ -17,7 +83,7 @@ export interface paths {
          * Travel-time matrix
          * @description Calculate the travel time and distance from every source to every target.
          *
-         *     **Quota cost:** The number of sources times the number of targets. For example, 3 sources and 4 targets cost 12 units. A request can have at most 2,500 combinations. A larger request returns `400` and costs nothing.
+         *     **Counts as:** The number of sources times the number of targets. For example, 3 sources and 4 targets count as 12 API requests. A request can have at most 2,500 combinations. A larger request returns `400` and costs nothing.
          */
         post: operations["matrix"];
         delete?: never;
@@ -39,7 +105,7 @@ export interface paths {
          * Turn-by-turn directions
          * @description Calculate a route between two or more stops, with instructions for each turn.
          *
-         *     **Quota cost:** 1 unit for each request.
+         *     **Counts as:** 1 API request.
          */
         post: operations["route"];
         delete?: never;
@@ -61,7 +127,7 @@ export interface paths {
          * Elevation along points or a route
          * @description Look up the elevation of points or along a route. To make an elevation profile, send the route as `encodedPolyline`. The API returns evenly spaced points along it.
          *
-         *     **Quota cost:** 1 unit for each request. A request with more than 512 `points` returns `400` and costs nothing.
+         *     **Counts as:** 1 API request. A request with more than 512 `points` returns `400` and costs nothing.
          */
         post: operations["elevation"];
         delete?: never;
@@ -83,7 +149,7 @@ export interface paths {
          * Reachable-area polygons
          * @description Calculate the area you can reach from a location within a time or distance.
          *
-         *     **Quota cost:** 5 units for each combination of location and contour. For example, 1 location and 3 contours cost 15 units. A request can have at most 4 combinations. A larger request returns `400` and costs nothing.
+         *     **Counts as:** 5 API requests for each combination of location and contour. For example, 1 location and 3 contours count as 15 API requests. A request can have at most 4 combinations. A larger request returns `400` and costs nothing.
          */
         post: operations["isochrone"];
         delete?: never;
@@ -105,7 +171,7 @@ export interface paths {
          * Snap a GPS trace to roads
          * @description Turn a GPS track into a route that follows the roads. The response has the same format as `/directions/v1`.
          *
-         *     **Quota cost:** 1 unit for each request. A `shape` with more than 100 points returns `400` and costs nothing.
+         *     **Counts as:** 1 API request. A `shape` with more than 100 points returns `400` and costs nothing.
          */
         post: operations["map_matching"];
         delete?: never;
@@ -127,9 +193,77 @@ export interface paths {
          * Optimal waypoint ordering
          * @description Put a list of stops in the best order and calculate the route. The first and last stop stay in place.
          *
-         *     **Quota cost:** 1 unit for each stop. A request with more than 20 stops returns `400` and costs nothing.
+         *     **Counts as:** 1 API request for each stop. A request with more than 20 stops returns `400` and costs nothing.
          */
         post: operations["optimized_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/places/v1": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search places
+         * @description Find places of a category, group, or brand: in a country, inside a boundary, in a box, around a position, or worldwide. Use at least one of `category`, `group`, or `brand`, and at most one of `country`, `within`, `bbox`, or `lat` with `lon`.
+         *
+         *     The list is complete: request the next page until `next` is `null` to get every place.
+         *
+         *     **Counts as:** 1 API request for every 100 places in `limit`, rounded up. A page of up to 100 places counts as 1 API request, and a page of 500 as 5.
+         */
+        get: operations["places_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/places/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the categories
+         * @description Every category and its group, with the number of places worldwide.
+         *
+         *     **Counts as:** nothing, it is free.
+         */
+        get: operations["places_categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/places/v1/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a place
+         * @description Get one place by its ID.
+         *
+         *     **Counts as:** 1 API request.
+         */
+        get: operations["places_show"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -147,7 +281,7 @@ export interface paths {
          * Geocode autocomplete (type-ahead)
          * @description Suggest addresses and places while someone types in a search field.
          *
-         *     **Quota cost:** 0.1 unit for each request.
+         *     **Counts as:** 0.1 API request.
          */
         get: operations["geocode_autocomplete"];
         put?: never;
@@ -169,7 +303,7 @@ export interface paths {
          * Forward geocode
          * @description Find the coordinates of an address or place.
          *
-         *     **Quota cost:** 1 unit for each request.
+         *     **Counts as:** 1 API request for each request.
          */
         get: operations["geocode_search"];
         put?: never;
@@ -191,7 +325,7 @@ export interface paths {
          * Reverse geocode
          * @description Find the address or place at a pair of coordinates.
          *
-         *     **Quota cost:** 1 unit for each request.
+         *     **Counts as:** 1 API request.
          */
         get: operations["geocode_reverse"];
         put?: never;
@@ -215,7 +349,7 @@ export interface paths {
          *
          *     Add markers, paths, and a circle with query parameters.
          *
-         *     **Quota cost:** 1 unit for each image, or 2 units for an `@2x` image.
+         *     **Counts as:** 1 API request for each image, or 2 API requests for an `@2x` image.
          */
         get: operations["static_map"];
         put?: never;
@@ -235,11 +369,11 @@ export interface paths {
         };
         /**
          * Terrain DEM tile (for Outdoor-style contour lines)
-         * @description Get an elevation tile. The **Outdoor** style uses these tiles to draw contour lines. If you use `@rijwind/sdk`, the map does this for you.
+         * @description Get an elevation tile. The **Outdoor** style uses these tiles to draw contour lines. If you use `@chieftools/mapchief`, the map does this for you.
          *
          *     Without the SDK, use this URL in a tool such as [maplibre-contour](https://github.com/onthegomap/maplibre-contour), with Terrarium encoding and a maximum zoom level of 12. Send your API key as the `key` query parameter, because these tools can't send an `Authorization` header. Use a key from a project with allowed origins.
          *
-         *     **Quota cost:** Free. Terrain tiles are part of the map session.
+         *     **Counts as:** nothing. Terrain tiles are part of the map session.
          */
         get: operations["get_terrain_tile"];
         put?: never;
@@ -259,13 +393,13 @@ export interface paths {
         };
         /**
          * Sign a tile-server URL
-         * @description Get signed links to the map data for one map session. If you use `@rijwind/sdk`, the map does this for you.
+         * @description Get signed links to the map data for one map session. If you use `@chieftools/mapchief`, the map does this for you.
          *
          *     Create an ID for each map and send it as `session`. The links expire after a few minutes, so request new ones with the same ID while the map is open.
          *
          *     The response has links to the vector basemap, terrain, satellite and aerial imagery, and 3D buildings. They are all part of the same map session.
          *
-         *     **Quota cost:** 1 unit for each map session. New links for the same session are free for 24 hours. If a visitor changes to another network, the session can count once more. Without `session`, every request costs 1 unit.
+         *     **Counts as:** 1 map session for each map session. New links for the same session are free for 24 hours. If a visitor changes to another network, the session can count once more. Without `session`, every request counts as 1 map session.
          */
         get: operations["sign_tile_url"];
         put?: never;
@@ -280,7 +414,153 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description The 3D buildings of one country in a single compact file. The 3D map in `@rijwind/sdk` reads it for you. The format is not documented and can change. */
+        /** @description A GeoJSON FeatureCollection, from large to small areas. */
+        BoundaryCollection: {
+            features: components["schemas"]["BoundaryFeature"][];
+            /**
+             * Format: int32
+             * @description Send this as `after` to get the next page. `null` on the last page. Not
+             *     part of a lookup.
+             * @example 21345
+             */
+            next?: number | null;
+            /**
+             * @description Always `FeatureCollection`.
+             * @example FeatureCollection
+             */
+            type: string;
+        };
+        /** @description An area as a GeoJSON Feature. */
+        BoundaryFeature: {
+            /**
+             * @description Bounding box as `[minLon, minLat, maxLon, maxLat]`.
+             * @example [
+             *       4.7287,
+             *       52.2782,
+             *       5.1079,
+             *       52.431
+             *     ]
+             */
+            bbox: number[];
+            geometry?: null | components["schemas"]["BoundaryGeometry"];
+            /**
+             * @description ID of the area. Use it with `/boundaries/v1/{id}` and `within`.
+             * @example bfb37070-17e8-45c8-bbe0-4b3b5de8207e
+             */
+            id: string;
+            properties: components["schemas"]["BoundaryProperties"];
+            /**
+             * @description Always `Feature`.
+             * @example Feature
+             */
+            type: string;
+        };
+        /** @description The outline as GeoJSON, a `Polygon` or a `MultiPolygon`. */
+        BoundaryGeometry: {
+            /**
+             * @description Positions as `[lon, lat]`, in the nesting of GeoJSON.
+             * @example [
+             *       [
+             *         [
+             *           4.72,
+             *           52.42
+             *         ],
+             *         [
+             *           5.07,
+             *           52.41
+             *         ],
+             *         [
+             *           4.95,
+             *           52.28
+             *         ],
+             *         [
+             *           4.72,
+             *           52.42
+             *         ]
+             *       ]
+             *     ]
+             */
+            coordinates: Record<string, never>[];
+            /**
+             * @description `Polygon` or `MultiPolygon`.
+             * @example Polygon
+             */
+            type: string;
+        };
+        /** @description A larger area that an area is part of. */
+        BoundaryParent: {
+            /** @example 08dcf896-627e-46e8-9439-3d905390b7c3 */
+            id: string;
+            /**
+             * @description Local name. `lang` doesn't change it.
+             * @example Nederland
+             */
+            name: string;
+            /** @example country */
+            type: string;
+        };
+        /** @description Details of an area. Fields that aren't known are left out. */
+        BoundaryProperties: {
+            /**
+             * Format: double
+             * @description Size of the area in square kilometers, including water inside the outline.
+             * @example 219.5
+             */
+            areaKm2: number;
+            /**
+             * @description A good position for a label, as `[lon, lat]`.
+             * @example [
+             *       4.9041,
+             *       52.3676
+             *     ]
+             */
+            center: number[];
+            /**
+             * @description Official national code. Only available for municipalities in the
+             *     Netherlands.
+             * @example 0363
+             */
+            code?: string | null;
+            /**
+             * @description ISO 3166-1 alpha-2 country code. A code that starts with `X` isn't
+             *     official: it is for disputed areas and other areas without a code of
+             *     their own.
+             * @example NL
+             */
+            country?: string | null;
+            /**
+             * @description What the country itself calls this kind of area, in English, such as
+             *     `municipality`, `province`, or `state`.
+             * @example municipality
+             */
+            localType?: string | null;
+            /**
+             * @description Name of the area, in the language of `lang` when it is known.
+             * @example Amsterdam
+             */
+            name: string;
+            /** @description The areas this area is part of, from large to small. */
+            parents: components["schemas"]["BoundaryParent"][];
+            /**
+             * Format: int32
+             * @example 918117
+             */
+            population?: number | null;
+            /**
+             * @description ISO 3166-2 code of the region.
+             * @example NL-NH
+             */
+            regionCode?: string | null;
+            /**
+             * @description Kind of area. The kinds are the same for every country, from large to
+             *     small: `country`, `dependency`, `macroregion`, `region`, `macrocounty`,
+             *     `county`, `localadmin`, `locality`, `borough`, `macrohood`,
+             *     `neighborhood`, and `microhood`.
+             * @example county
+             */
+            type: string;
+        };
+        /** @description The 3D buildings of one country in a single compact file. The 3D map in `@chieftools/mapchief` reads it for you. The format is not documented and can change. */
         BuildingArchive: {
             /** @description Credit that you must show, as HTML. `null` when no credit is needed. */
             attribution?: string | null;
@@ -306,20 +586,20 @@ export interface components {
             id: string;
             /**
              * @description URL of the archive. Add `buildings.query` after `?` to every request.
-             * @example https://cdn.rijwind.com/buildings/archive/DE/buildings-de-0123456789ab.pmtiles
+             * @example https://cdn.map.chief.app/buildings/archive/DE/buildings-de-0123456789ab.pmtiles
              */
             url: string;
         };
-        /** @description Access to the 3D buildings, in the OGC 3D Tiles format. The maps in `@rijwind/sdk` use this for you. */
+        /** @description Access to the 3D buildings, in the OGC 3D Tiles format. The maps in `@chieftools/mapchief` use this for you. */
         BuildingsAccess: {
             /**
              * @description Countries with 3D buildings in a compact archive. Only the 3D map in
-             *     `@rijwind/sdk` can read these. Empty when there are none.
+             *     `@chieftools/mapchief` can read these. Empty when there are none.
              */
             archives: components["schemas"]["BuildingArchive"][];
             /**
              * @description Base URL of the building files.
-             * @example https://cdn.rijwind.com/buildings
+             * @example https://cdn.map.chief.app/buildings
              */
             baseUrl: string;
             /**
@@ -425,7 +705,7 @@ export interface components {
             error: string;
             /**
              * @description Explanation for people.
-             * @example Monthly request quota exceeded for this key.
+             * @example monthly quota exhausted
              */
             message: string;
         };
@@ -487,7 +767,7 @@ export interface components {
             role?: string | null;
             /**
              * @description Signed URL of the archive.
-             * @example https://cdn.rijwind.com/tiles/satellite-nl.pmtiles?token=4Xp8…&expires=1715680000
+             * @example https://cdn.map.chief.app/tiles/satellite-nl.pmtiles?token=4Xp8…&expires=1715680000
              */
             url: string;
         };
@@ -618,6 +898,23 @@ export interface components {
             locations: components["schemas"]["LngLat"][];
             units?: null | components["schemas"]["Units"];
         };
+        /** @description Every category, by group. */
+        PlaceCategories: {
+            categories: components["schemas"]["PlaceCategory"][];
+        };
+        /** @description A kind of place. */
+        PlaceCategory: {
+            /** @example shopping */
+            group: string;
+            /** @example supermarket */
+            name: string;
+            /**
+             * Format: int32
+             * @description Number of places in this category worldwide.
+             * @example 499000
+             */
+            places: number;
+        };
         PlaceFeature: {
             geometry: components["schemas"]["PointGeometry"];
             properties: components["schemas"]["PlaceProperties"];
@@ -672,6 +969,137 @@ export interface components {
              * @example Point
              */
             type: string;
+        };
+        /** @description A place as a GeoJSON Feature. */
+        PointOfInterest: {
+            geometry: components["schemas"]["PointOfInterestGeometry"];
+            /**
+             * @description ID of the place. Use it with `/places/v1/{id}`.
+             * @example n4679941397
+             */
+            id: string;
+            properties: components["schemas"]["PointOfInterestProperties"];
+            /**
+             * @description Always `Feature`.
+             * @example Feature
+             */
+            type: string;
+        };
+        /** @description Address of a place. Fields that aren't known are left out. */
+        PointOfInterestAddress: {
+            /** @example Amsterdam */
+            city?: string | null;
+            /** @example 76 */
+            houseNumber?: string | null;
+            /** @example 1053 DZ */
+            postcode?: string | null;
+            /** @example Kinkerstraat */
+            street?: string | null;
+        };
+        /** @description A GeoJSON FeatureCollection of places. */
+        PointOfInterestCollection: {
+            features: components["schemas"]["PointOfInterest"][];
+            /**
+             * Format: int32
+             * @description Send this as `after` to get the next page. `null` on the last page.
+             * @example 21345
+             */
+            next?: number | null;
+            /**
+             * @description Always `FeatureCollection`.
+             * @example FeatureCollection
+             */
+            type: string;
+        };
+        /** @description The position as a GeoJSON `Point`. */
+        PointOfInterestGeometry: {
+            /**
+             * @description Position as `[lon, lat]`.
+             * @example [
+             *       4.8681,
+             *       52.3667
+             *     ]
+             */
+            coordinates: number[];
+            /**
+             * @description Always `Point`.
+             * @example Point
+             */
+            type: string;
+        };
+        /** @description Details of a place. Fields that aren't known are left out. */
+        PointOfInterestProperties: {
+            address?: null | components["schemas"]["PointOfInterestAddress"];
+            /** @example Albert Heijn */
+            brand?: string | null;
+            /**
+             * @description Everything the place is, starting with `category`. A hotel with a
+             *     restaurant has both.
+             * @example [
+             *       "supermarket"
+             *     ]
+             */
+            categories: string[];
+            /**
+             * @description What the place mainly is. `/places/v1/categories` has the full list.
+             * @example supermarket
+             */
+            category: string;
+            /**
+             * @description ISO 3166-1 alpha-2 country code. A code that starts with `X` isn't
+             *     official: it is for disputed areas and other areas without a code of
+             *     their own.
+             * @example NL
+             */
+            country?: string | null;
+            /**
+             * @description Kinds of food, such as `italian` or `pizza`.
+             * @example [
+             *       "italian",
+             *       "pizza"
+             *     ]
+             */
+            cuisine?: string[] | null;
+            /**
+             * Format: double
+             * @description Distance in meters. Only when you search around a position.
+             * @example 182.4
+             */
+            distance?: number | null;
+            /** @example info@example.com */
+            email?: string | null;
+            /**
+             * @description Name of the place, in the language of `lang` when it is known. Many
+             *     parcel lockers, benches, and similar places have no name.
+             * @example Albert Heijn
+             */
+            name?: string | null;
+            /**
+             * @description Opening hours in one line, such as `Mo-Fr 09:00-18:00; Sa 10:00-17:00`.
+             *     `PH` is a public holiday, and `24/7` is always open.
+             * @example Mo-Sa 08:00-22:00; Su 10:00-20:00
+             */
+            openingHours?: string | null;
+            /**
+             * @description The company or organization that runs the place.
+             * @example Albert Heijn B.V.
+             */
+            operator?: string | null;
+            /** @example +31 20 123 4567 */
+            phone?: string | null;
+            /**
+             * @description ISO 3166-2 code of the region.
+             * @example NL-NH
+             */
+            regionCode?: string | null;
+            /** @example https://www.example.com */
+            website?: string | null;
+            /**
+             * @description Whether you can enter with a wheelchair: `yes`, `limited`, `no`, or
+             *     `designated` for places made for wheelchair users.
+             * @example yes
+             */
+            wheelchair?: string | null;
         };
         ProfileOptions: {
             /**
@@ -778,7 +1206,7 @@ export interface components {
              */
             time: number;
         };
-        /** @description Signed links to the map data for one map session. They expire after a few minutes, so request new ones with the same `session` while the map is open. `@rijwind/sdk` does this for you. */
+        /** @description Signed links to the map data for one map session. They expire after a few minutes, so request new ones with the same `session` while the map is open. `@chieftools/mapchief` does this for you. */
         SignedTileUrl: {
             /** @description Access to the 3D buildings. */
             buildings: components["schemas"]["BuildingsAccess"];
@@ -799,52 +1227,52 @@ export interface components {
              * @description Signed URL of the base imagery, for zoom levels 0 to 7. It shows the ocean
              *     floor and polar ice. Draw it below the satellite imagery, which only
              *     covers land.
-             * @example https://cdn.rijwind.com/tiles/satellite-base.pmtiles?token=2Nc5…&expires=1715680000
+             * @example https://cdn.map.chief.app/tiles/satellite-base.pmtiles?token=2Nc5…&expires=1715680000
              */
             satelliteBaseUrl?: string | null;
             /**
              * @description Signed URL of the aerial imagery of the Caribbean Netherlands, for zoom
              *     levels 13 to 21. Draw it above the satellite imagery.
-             * @example https://cdn.rijwind.com/tiles/satellite-nl-bes.pmtiles?token=5Rt9…&expires=1715680000
+             * @example https://cdn.map.chief.app/tiles/satellite-nl-bes.pmtiles?token=5Rt9…&expires=1715680000
              */
             satelliteBesUrl?: string | null;
             /**
              * @description Signed URL of the aerial imagery of the Netherlands, for zoom levels 13 to
              *     18. Draw it above the satellite imagery. New integrations can use
              *     `imagery`, which lists every country.
-             * @example https://cdn.rijwind.com/tiles/satellite-nl.pmtiles?token=4Xp8…&expires=1715680000
+             * @example https://cdn.map.chief.app/tiles/satellite-nl.pmtiles?token=4Xp8…&expires=1715680000
              */
             satelliteNlUrl?: string | null;
             /**
              * @description Signed URL of the water overlay, for zoom levels 0 to 7. Draw it above the
              *     satellite imagery, and fade it out after zoom level 9.
-             * @example https://cdn.rijwind.com/tiles/satellite-ocean.pmtiles?token=8Yh3…&expires=1715680000
+             * @example https://cdn.map.chief.app/tiles/satellite-ocean.pmtiles?token=8Yh3…&expires=1715680000
              */
             satelliteOceanUrl?: string | null;
             /**
              * @description Signed URL of the worldwide satellite imagery, for zoom levels 0 to 13.
              *     Use it in a MapLibre `raster` source. Only present when the imagery is
              *     available.
-             * @example https://cdn.rijwind.com/tiles/satellite.pmtiles?token=7Kd2…&expires=1715680000
+             * @example https://cdn.map.chief.app/tiles/satellite.pmtiles?token=7Kd2…&expires=1715680000
              */
             satelliteUrl?: string | null;
             /**
              * @description Signed URL of the street detail that the 3D map (`createMap`) shows when
              *     you zoom in close. The 3D map uses it for you. Only present when the data
              *     is available.
-             * @example https://cdn.rijwind.com/tiles/streetdetail/streetdetail-0123456789ab.pmtiles?token=3Mf6…&expires=1715680000
+             * @example https://cdn.map.chief.app/tiles/streetdetail/streetdetail-0123456789ab.pmtiles?token=3Mf6…&expires=1715680000
              */
             streetDetailUrl?: string | null;
             /**
              * @description Signed URL of the terrain archive. Use it in a MapLibre `raster-dem`
              *     source with `encoding: "terrarium"` to show hillshade or 3D terrain.
-             * @example https://cdn.rijwind.com/tiles/terrain.pmtiles?token=9bQ1…&expires=1715680000
+             * @example https://cdn.map.chief.app/tiles/terrain.pmtiles?token=9bQ1…&expires=1715680000
              */
             terrainUrl: string;
             /**
              * @description Signed URL of the vector basemap. Use it with MapLibre's `pmtiles://`
              *     protocol.
-             * @example https://cdn.rijwind.com/tiles/planet.pmtiles?token=2Tw9…&expires=1715680000
+             * @example https://cdn.map.chief.app/tiles/planet.pmtiles?token=2Tw9…&expires=1715680000
              */
             url: string;
         };
@@ -874,6 +1302,268 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    boundaries_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description ISO 3166-1 alpha-2 country code.
+                 * @example NL
+                 */
+                country?: string;
+                /**
+                 * @description Kind of area, the same for every country: `country`, `dependency`, `macroregion`, `region`, `macrocounty`, `county`, `localadmin`, `locality`, `borough`, `macrohood`, `neighborhood`, or `microhood`.
+                 * @example county
+                 */
+                type?: string;
+                /**
+                 * @description What the country itself calls the area, in English, such as `municipality` or `province`.
+                 * @example municipality
+                 */
+                localType?: string;
+                /**
+                 * @description The whole name of the area, in any language. Capitals and accents don't matter.
+                 * @example Amsterdam
+                 */
+                name?: string;
+                /** @description Official national code. Also needs `country`. Only available for municipalities in the Netherlands. */
+                code?: string;
+                /** @description ID of a larger area. Returns every area inside it, such as all municipalities of a province. */
+                within?: string;
+                /**
+                 * @description `none` or `simplified`. A simplified outline is much smaller and good for drawing a map. Areas of the same type keep the same border, so there are no gaps between them. Defaults to `none`.
+                 * @example simplified
+                 */
+                geometry?: string;
+                /**
+                 * @description Language of the name, such as `en`, `de`, or `nl`. Areas without a name in that language use the local name. Defaults to local names.
+                 * @example en
+                 */
+                lang?: string;
+                /**
+                 * @description Number of areas on a page, from 1 to 100. Defaults to 20.
+                 * @example 20
+                 */
+                limit?: number;
+                /** @description The `next` of the previous page. Pages can shift after a data update, which happens about once a month. */
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The areas, from large to small and then by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoundaryCollection"];
+                };
+            };
+            /** @description A query parameter is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key is missing, invalid, or revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key can't be used from this website or for this endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description You have used all map sessions or API requests of this month. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    boundaries_lookup: {
+        parameters: {
+            query: {
+                /**
+                 * @description Latitude.
+                 * @example 52.3676
+                 */
+                lat: number;
+                /**
+                 * @description Longitude.
+                 * @example 4.9041
+                 */
+                lon: number;
+                /**
+                 * @description Only return this kind of area.
+                 * @example county
+                 */
+                type?: string;
+                /**
+                 * @description `none` or `simplified`. A simplified outline is much smaller and good for drawing a map. Areas of the same type keep the same border, so there are no gaps between them. Defaults to `none`.
+                 * @example simplified
+                 */
+                geometry?: string;
+                /**
+                 * @description Language of the name, such as `en`, `de`, or `nl`. Areas without a name in that language use the local name. Defaults to local names.
+                 * @example en
+                 */
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The areas, from large to small. Empty at sea. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoundaryCollection"];
+                };
+            };
+            /** @description A query parameter is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key is missing, invalid, or revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key can't be used from this website or for this endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description You have used all map sessions or API requests of this month. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    boundaries_show: {
+        parameters: {
+            query?: {
+                /**
+                 * @description `full`, `simplified`, or `none`. The full outline of a country can be several megabytes. Defaults to `full`.
+                 * @example full
+                 */
+                geometry?: string;
+                /**
+                 * @description Language of the name, such as `en`, `de`, or `nl`. Areas without a name in that language use the local name. Defaults to local names.
+                 * @example en
+                 */
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description ID of the area.
+                 * @example bfb37070-17e8-45c8-bbe0-4b3b5de8207e
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The area. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoundaryFeature"];
+                };
+            };
+            /** @description The ID or a query parameter is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key is missing, invalid, or revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key can't be used from this website or for this endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description There is no area with this ID. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description You have used all map sessions or API requests of this month. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     matrix: {
         parameters: {
             query?: never;
@@ -923,7 +1613,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -983,7 +1673,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1043,7 +1733,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1103,7 +1793,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1163,7 +1853,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1223,7 +1913,218 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    places_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Category, or up to 10 separated by commas. `/places/v1/categories` has the full list.
+                 * @example supermarket
+                 */
+                category?: string;
+                /** @description Every category of a group, such as `food` or `health`. Can't be combined with `category`. */
+                group?: string;
+                /**
+                 * @description Full name of a brand or operator. Capitals and accents don't matter.
+                 * @example Albert Heijn
+                 */
+                brand?: string;
+                /**
+                 * @description ISO 3166-1 alpha-2 country code.
+                 * @example NL
+                 */
+                country?: string;
+                /** @description ID of an area from `/boundaries/v1`, such as a municipality. */
+                within?: string;
+                /** @description Box as `minLon,minLat,maxLon,maxLat`, at most 2 degrees wide and high. */
+                bbox?: string;
+                /** @description Latitude to search around. The nearest places come first. */
+                lat?: number;
+                /** @description Longitude to search around. */
+                lon?: number;
+                /** @description Distance around `lat` and `lon` in meters, from 1 to 50000. Defaults to 1000. */
+                radius?: number;
+                /**
+                 * @description Language of the name, such as `en`, `de`, or `nl`. Places without a name in that language use the local name. Defaults to local names.
+                 * @example en
+                 */
+                lang?: string;
+                /**
+                 * @description Number of places on a page, from 1 to 500. Defaults to 20.
+                 * @example 20
+                 */
+                limit?: number;
+                /** @description The `next` of the previous page. Pages can shift after a data update, which happens about once a week. */
+                after?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The places. Around a position, the nearest come first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointOfInterestCollection"];
+                };
+            };
+            /** @description A query parameter is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key is missing, invalid, or revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key can't be used from this website or for this endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description You have used all map sessions or API requests of this month. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    places_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The categories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceCategories"];
+                };
+            };
+            /** @description The API key is missing, invalid, or revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key can't be used from this website or for this endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    places_show: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Language of the name, such as `en`, `de`, or `nl`. Places without a name in that language use the local name. Defaults to local names.
+                 * @example en
+                 */
+                lang?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description ID of the place.
+                 * @example n4679941397
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The place. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointOfInterest"];
+                };
+            };
+            /** @description The ID or a query parameter is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key is missing, invalid, or revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The API key can't be used from this website or for this endpoint. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description There is no place with this ID. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1238,7 +2139,7 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description The text so far.
+                 * @description The text so far. In the Netherlands, a postcode and house number is enough, such as `1012 JS 1`.
                  * @example amst
                  */
                 q: string;
@@ -1295,7 +2196,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1310,7 +2211,7 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description Address or place to find.
+                 * @description Address or place to find. In the Netherlands, a postcode and house number is enough, such as `1012 JS 1`.
                  * @example Damrak 1, Amsterdam
                  */
                 q: string;
@@ -1373,7 +2274,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1450,7 +2351,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1481,6 +2382,10 @@ export interface operations {
                 lang?: string;
                 /** @description Set to `false` to hide all labels and icons of the map. Your own markers keep their labels. Defaults to `true`. */
                 labels?: boolean;
+                /** @description Set to `true` to draw 3D buildings and trees. You see them from about zoom 14, best with a pitch of 45 to 60. These images take longer to render. Defaults to `false`. */
+                "3d"?: boolean;
+                /** @description Set to `true` to raise mountains and valleys to their real height. Use it with a pitch. Defaults to `false`. */
+                terrain?: boolean;
             };
             header?: never;
             path: {
@@ -1540,7 +2445,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1663,7 +2568,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description You have used your monthly quota. */
+            /** @description You have used all map sessions or API requests of this month. */
             429: {
                 headers: {
                     [name: string]: unknown;

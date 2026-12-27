@@ -140,8 +140,8 @@ type Mesh = {
 };
 
 export function attachBuildings(map: MaplibreMap, attach: AttachOptions): BuildingsHandle {
-    const layerId = `rijwind-buildings-${attach.instanceId}`;
-    const creditPrefix = `rijwind-buildings-attribution-${attach.instanceId}`;
+    const layerId = `mapchief-buildings-${attach.instanceId}`;
+    const creditPrefix = `mapchief-buildings-attribution-${attach.instanceId}`;
 
     let destroyed = false;
     let gl: WebGL2RenderingContext | null = null;
@@ -491,7 +491,7 @@ export function attachBuildings(map: MaplibreMap, attach: AttachOptions): Buildi
 /** An archive's credit as HTML, as the 3D map shows it: its own link, or one to our credits page. */
 function credit(attribution?: string | null): string {
     if (attribution?.includes('<a ')) return attribution;
-    return `<a href="https://rijwind.com/credits" target="_blank">${attribution || '© building data'}</a>`;
+    return `<a href="https://map.chief.app/credits" target="_blank">${attribution || '© building data'}</a>`;
 }
 
 /** `matrix` × a move to (x, y) × a scale, column by column. */

@@ -1,5 +1,5 @@
 /**
- * `@chieftools/mapchief/gl` — the map drawn by **rijwind-gl**, Map Chief's own WebGPU
+ * `@chieftools/mapchief/gl` — the map drawn by **mapchief-gl**, Map Chief's own WebGPU
  * engine (3D terrain, real building shapes, trees, sun and shadows), with the
  * MapLibre `Map` as the automatic fallback.
  *
@@ -11,7 +11,7 @@
  *   container: "map", apiKey: "rw_live_…", style: MapStyle.STREETS,
  *   center: [4.89, 52.37], zoom: 16, pitch: 60,
  * });
- * // renderer === "rijwind-gl" (WebGPU) or "maplibre" (everything else)
+ * // renderer === "mapchief-gl" (WebGPU) or "maplibre" (everything else)
  * ```
  *
  * The engine is its own package, `@chieftools/mapchief-engine` (proprietary,
@@ -21,7 +21,7 @@
  * download that one.
  *
  * Which renderer:
- * - **rijwind-gl** when the browser has WebGPU, `engine` isn't `'maplibre'`,
+ * - **mapchief-gl** when the browser has WebGPU, `engine` isn't `'maplibre'`,
  *   and the options are ones the engine draws: a hosted `MapStyle`.
  * - **MapLibre** (`Map` from `@chieftools/mapchief`, unchanged) otherwise — a custom
  *   style, or a MapLibre option the engine would ignore (`hash`,
@@ -29,7 +29,7 @@
  *   the engine fails to start, or later loses its GPU device for good: then
  *   the engine map is removed, a MapLibre map takes its place in the same
  *   container at the same camera, and `onFallback(map)` tells you. With
- *   `engine: 'rijwind-gl'` neither happens: start-up rejects, and a later
+ *   `engine: 'mapchief-gl'` neither happens: start-up rejects, and a later
  *   loss only fires `error` with `fatal: true`.
  *
  * Both maps have `Marker` / `Popup` (`new map.Popup()`): the engine's own, or
@@ -105,7 +105,10 @@ export { MapStyle, type MapStyleValue } from './style.js';
 export { config } from './config.js';
 
 /** The version of `@chieftools/mapchief-engine` this release runs (the exact version in package.json). */
-export const RWGL_VERSION = '0.6.0';
+export const ENGINE_VERSION = '0.7.0';
+
+/** What `createMap`'s `engine` can be. */
+const ENGINES = ['auto', 'maplibre', 'mapchief-gl'] as const;
 
 export type MapChiefStyleName =
     | 'streets'
@@ -275,7 +278,7 @@ export type MapChiefGLGeoJSONSource = Record<string, unknown> & {
  * Not there (MapLibre only): tile URL templates, heatmaps, `fill-pattern`, box zoom, keyboard navigation.
  */
 export type MapChiefGLMap = {
-    renderer: 'rijwind-gl';
+    renderer: 'mapchief-gl';
     /** `await map.loaded` → the ms until the first view was drawn; `map.loaded()` → whether it was (MapLibre's). */
     loaded: Promise<number> & (() => boolean);
     isStyleLoaded(): boolean;
@@ -516,18 +519,18 @@ export type MapChiefGLMap = {
 };
 
 type MapChiefGL = {
-    /** The engine's own version (one from `engineUrl` can be another than `RWGL_VERSION`). */
+    /** The engine's own version (one from `engineUrl` can be another than `ENGINE_VERSION`). */
     VERSION?: string;
     supported(): Promise<{ ok: boolean; reason?: string }>;
-    createRijwindMap(container: HTMLElement, opts: Record<string, unknown>): Promise<MapChiefGLMap>;
+    createMapChiefMap(container: HTMLElement, opts: Record<string, unknown>): Promise<MapChiefGLMap>;
 };
 
 /** What `createMap` takes: the standard map's options, and the switches of the 3D map. Each switch has a good default,
  *  works on every hosted style, and has a method to change it later. */
 export type CreateMapOptions = Omit<MapChiefMapOptions, 'buildings'> & {
-    /** `'auto'` (default): rijwind-gl where it can run, else MapLibre.
-     *  `'maplibre'`: always MapLibre. `'rijwind-gl'`: the engine or an error. */
-    engine?: 'auto' | 'maplibre' | 'rijwind-gl';
+    /** `'auto'` (default): mapchief-gl where it can run, else MapLibre.
+     *  `'maplibre'`: always MapLibre. `'mapchief-gl'`: the engine or an error. */
+    engine?: (typeof ENGINES)[number];
     /** Load the engine from this URL instead of the copy inside this package (e.g. one you host). Advanced: that
      *  copy is not integrity-checked, so only use a URL you control. */
     engineUrl?: string;
@@ -575,13 +578,13 @@ export type CreateMapOptions = Omit<MapChiefMapOptions, 'buildings'> & {
      *  */
     streetDetail?: boolean;
     /** The engine gave up after it was shown (GPU lost for good); `map` is the
-     *  MapLibre map that replaced it. Not called with `engine: 'rijwind-gl'`:
+     *  MapLibre map that replaced it. Not called with `engine: 'mapchief-gl'`:
      *  then the engine map stays and fires `error` with `fatal: true`. */
     onFallback?: (map: MapChiefMapLibreMap, reason: unknown) => void;
 };
 
 export type CreatedMap =
-    | { renderer: 'rijwind-gl'; map: MapChiefGLMap }
+    | { renderer: 'mapchief-gl'; map: MapChiefGLMap }
     | { renderer: 'maplibre'; map: MapChiefMapLibreMap };
 
 /** A feature in an event or query on either map (GeoJSON, plus where it was drawn). */
@@ -726,7 +729,7 @@ let enginePromise: Promise<MapChiefGL> | null = null;
  */
 function loadEngine(url?: string): Promise<MapChiefGL> {
     enginePromise ??= url
-        ? import(/* @vite-ignore */ /* webpackIgnore: true */ `${url.replace(/\/?$/, '/')}rijwind-gl.js`)
+        ? import(/* @vite-ignore */ /* webpackIgnore: true */ `${url.replace(/\/?$/, '/')}mapchief-gl.js`)
         : (import('@chieftools/mapchief-engine') as unknown as Promise<MapChiefGL>);
     enginePromise.catch(() => {
         enginePromise = null;
@@ -739,11 +742,14 @@ function loadEngine(url?: string): Promise<MapChiefGL> {
 const loadStandard = () => import('./standard.js');
 
 /**
- * Creates a map with rijwind-gl where the browser has WebGPU, and the
+ * Creates a map with mapchief-gl where the browser has WebGPU, and the
  * MapLibre `Map` everywhere else. See the module docs.
  */
 export async function createMap(options: CreateMapOptions): Promise<CreatedMap> {
     const { engine = 'auto', engineUrl, onFallback, ...given } = options;
+    if (!ENGINES.includes(engine)) {
+        throw new Error(`Map Chief: engine must be ${ENGINES.map((e) => `'${e}'`).join(', ')}, not ${JSON.stringify(engine)}`);
+    }
     const rest = withFlat(given);
     // Checked before either map is made: a bad light preset, field of view or switch is the caller's error on both.
     const view = engineView(rest);
@@ -752,7 +758,7 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
     const blocker = engine === 'maplibre' ? 'engine: maplibre' : engineBlocker(options);
     const hasGpu = typeof navigator !== 'undefined' && 'gpu' in navigator && Boolean((navigator as { gpu?: unknown }).gpu);
     if (blocker || !hasGpu) {
-        if (engine === 'rijwind-gl') throw new Error(`rijwind-gl: ${blocker ?? 'no WebGPU'}`);
+        if (engine === 'mapchief-gl') throw new Error(`mapchief-gl: ${blocker ?? 'no WebGPU'}`);
         return maplibre();
     }
     const container =
@@ -782,7 +788,7 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
             const v = (rest as Record<string, unknown>)[k];
             if (v !== undefined) passed[k] = v;
         }
-        gl = await pkg.createRijwindMap(container, {
+        gl = await pkg.createMapChiefMap(container, {
             ...passed,
             ...(engineUrl ? { baseUrl: engineUrl } : {}),
             // The engine fetches the token itself: the key rides in the query, or `tokenUrl` is the caller's own. It
@@ -801,11 +807,11 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
             ...(light === 'fixed' ? {} : { lightPreset: lightFor(light, style, center) }),
         });
     } catch (err) {
-        if (engine === 'rijwind-gl') throw err;
+        if (engine === 'mapchief-gl') throw err;
         return maplibre();
     }
     // The credit's dark chip on a dark map, as on the standard one (style.css): Dark and Black, and any other at night.
-    const chip = () => container.classList.toggle('rijwind-dark', gl.getLightPreset() === 'night');
+    const chip = () => container.classList.toggle('mapchief-dark', gl.getLightPreset() === 'night');
     chip();
     gl.on('lightpreset', chip);
 
@@ -861,8 +867,8 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
     });
     let replacing = false;
     gl.on('error', (e) => {
-        // `engine: 'rijwind-gl'` asked for the engine or nothing: no late swap either; the `error` event is the signal.
-        if (!e.fatal || engine === 'rijwind-gl' || replacing) return;
+        // `engine: 'mapchief-gl'` asked for the engine or nothing: no late swap either; the `error` event is the signal.
+        if (!e.fatal || engine === 'mapchief-gl' || replacing) return;
         replacing = true;
         loadStandard().then(
             ({ standardMap }) => {
@@ -888,41 +894,5 @@ export async function createMap(options: CreateMapOptions): Promise<CreatedMap> 
             },
         );
     });
-    return { renderer: 'rijwind-gl', map: gl };
+    return { renderer: 'mapchief-gl', map: gl };
 }
-
-// The names these types had in `@rijwind/sdk`, so code that moves over only changes its imports.
-/** @deprecated Use `MapChiefStyleName`. */
-export type RijwindStyleName = MapChiefStyleName;
-/** @deprecated Use `MapChiefGLCamera`. */
-export type RijwindGLCamera = MapChiefGLCamera;
-/** @deprecated Use `MapChiefGLCameraPosition`. */
-export type RijwindGLCameraPosition = MapChiefGLCameraPosition;
-/** @deprecated Use `MapChiefGLPoint`. */
-export type RijwindGLPoint = MapChiefGLPoint;
-/** @deprecated Use `MapChiefGLLngLat`. */
-export type RijwindGLLngLat = MapChiefGLLngLat;
-/** @deprecated Use `MapChiefGLHandler`. */
-export type RijwindGLHandler = MapChiefGLHandler;
-/** @deprecated Use `MapChiefGLControl`. */
-export type RijwindGLControl = MapChiefGLControl;
-/** @deprecated Use `MapChiefGLFeature`. */
-export type RijwindGLFeature = MapChiefGLFeature;
-/** @deprecated Use `MapChiefGLEvent`. */
-export type RijwindGLEvent = MapChiefGLEvent;
-/** @deprecated Use `MapChiefGLMarker`. */
-export type RijwindGLMarker = MapChiefGLMarker;
-/** @deprecated Use `MapChiefGLPopup`. */
-export type RijwindGLPopup = MapChiefGLPopup;
-/** @deprecated Use `MapChiefGLCustomLayer`. */
-export type RijwindGLCustomLayer = MapChiefGLCustomLayer;
-/** @deprecated Use `MapChiefGLLayerEvent`. */
-export type RijwindGLLayerEvent = MapChiefGLLayerEvent;
-/** @deprecated Use `MapChiefGLGeoJSONSource`. */
-export type RijwindGLGeoJSONSource = MapChiefGLGeoJSONSource;
-/** @deprecated Use `MapChiefGLMap`. */
-export type RijwindGLMap = MapChiefGLMap;
-/** @deprecated Use `MapChiefMapLibreMap`. */
-export type RijwindMapLibreMap = MapChiefMapLibreMap;
-/** @deprecated Use `MapChiefLightPreset`. */
-export type RijwindLightPreset = MapChiefLightPreset;

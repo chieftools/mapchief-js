@@ -1,14 +1,15 @@
 # @chieftools/mapchief
 
-Maps, 3D maps, geocoding and routing for the web, by [Map Chief](https://docs.chief.tools/developers/mapchief)
-(formerly Rijwind). One API key, fully typed.
+Maps, 3D maps, geocoding and routing for the web, by [Map Chief](https://docs.chief.tools/developers/mapchief).
+One API key, fully typed.
 
 ```sh
 npm install @chieftools/mapchief
 ```
 
-Moving over from `@rijwind/sdk`? Install this package instead and change the
-package name in your imports. Your API key and the rest of your code stay the same.
+Moving over from `@rijwind/sdk`, or from a version before 0.12? Follow
+[Move from Rijwind to Map Chief](https://docs.chief.tools/developers/mapchief/moving-from-rijwind).
+Your API key stays the same.
 
 ## Show a map
 
@@ -135,7 +136,7 @@ const { renderer, map } = await createMap({
     zoom: 16,
     pitch: 60,
 });
-// renderer === 'rijwind-gl' where WebGPU runs, 'maplibre' everywhere else.
+// renderer === 'mapchief-gl' where WebGPU runs, 'maplibre' everywhere else.
 ```
 
 - **Same style names:** every `MapStyle` (Streets/Light, Dark, Grayscale,
@@ -157,7 +158,7 @@ const { renderer, map } = await createMap({
   mercator, or `engine: 'maplibre'`. If the engine loses
   the GPU for good after it started, a regular `Map` takes its place in the
   same container and `onFallback(map, reason)` is called. `engine:
-  'rijwind-gl'` turns both off: start-up rejects instead of falling back, and
+  'mapchief-gl'` turns both off: start-up rejects instead of falling back, and
   a later GPU loss only fires `error` with `fatal: true`.
 - **Download:** the engine comes along as its own package
   (`@chieftools/mapchief-engine`), so you run exactly the version your lockfile
@@ -166,7 +167,7 @@ const { renderer, map } = await createMap({
   it. MapLibre is a separate chunk too, loaded only when the fallback is
   needed. (With esbuild that takes importing `config` and `MapStyle` from
   `@chieftools/mapchief/gl`, not from `@chieftools/mapchief`.) Sites with a CSP need `script-src 'wasm-unsafe-eval'`, `worker-src
-  blob:` and `connect-src https://cdn.rijwind.com https://api.rijwind.com`
+  blob:` and `connect-src https://cdn.map.chief.app https://api.map.chief.app`
   (map data).
 
 **Switch parts of it on or off.** Everything has a default that looks good, and
@@ -249,7 +250,7 @@ const { renderer, map } = await createMap({
     fov: 20,              // vertical field of view in degrees (default 36.87)
     lightPreset: 'dusk',  // 'dawn' | 'day' | 'dusk' | 'night' | 'auto' | 'system'
 });
-if (renderer === 'rijwind-gl') {
+if (renderer === 'mapchief-gl') {
     map.setLightPreset('night', { duration: 2000 }); // eased; 0 = at once
     map.setVerticalFieldOfView(12.29);               // MapLibre's name: the zoom stays
     const eye = map.cameraPosition();                // { lng, lat, altitude } (m above sea level)
@@ -311,7 +312,7 @@ map.on('style.load', () => {
 map.on('click', 'stops', (e) => {
     new map.Popup().setLngLat(e.lngLat).setText('A stop').addTo(map);
 });
-if (created.renderer === 'rijwind-gl') await created.map.setStyle('dark');
+if (created.renderer === 'mapchief-gl') await created.map.setStyle('dark');
 ```
 
 What differs:
@@ -464,7 +465,7 @@ the same pool as every other endpoint.
 import { config } from '@chieftools/mapchief';
 
 config.apiKey = 'rw_live_…';
-config.baseUrl = 'https://api.rijwind.com'; // default; point at a local instance in dev
+config.baseUrl = 'https://api.map.chief.app'; // default; point at a local instance in dev
 config.fetch = customFetch;                 // optional — inject retries, telemetry
 ```
 

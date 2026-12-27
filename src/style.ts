@@ -8,11 +8,11 @@
 import type { LayerSpecification, StyleSpecification } from 'maplibre-gl';
 import type { BuildingsOptions } from './buildings.js';
 
-const STYLE_HOST = 'https://rijwind.com/styles';
+const STYLE_HOST = 'https://map.chief.app/styles';
 
 /** Source id for the terrain (raster-dem) archive injected by `injectTerrain`.
  *  `Map.setTerrain3D` references it when enabling 3D terrain. */
-export const TERRAIN_SOURCE = 'rijwind-terrain';
+export const TERRAIN_SOURCE = 'mapchief-terrain';
 
 /**
  * Ready-made hosted styles.
@@ -109,7 +109,7 @@ export function injectTerrain(
         );
         const at = firstOverlay >= 0 ? firstOverlay : style.layers.length;
         const hillshade: LayerSpecification = {
-            id: 'rijwind-hillshade',
+            id: 'mapchief-hillshade',
             type: 'hillshade',
             source: TERRAIN_SOURCE,
             paint: { 'hillshade-exaggeration': 0.5 },
@@ -174,7 +174,7 @@ export function injectImagery(
 
     const layers: LayerSpecification[] = [];
     for (const entry of extra) {
-        const source = `rijwind-${entry.id}`;
+        const source = `mapchief-${entry.id}`;
         if (style.sources[source]) continue;
         style.sources[source] = {
             type: 'raster',

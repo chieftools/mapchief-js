@@ -13,12 +13,12 @@
  */
 
 // Browser map renderer.
-export { Map, type MapChiefMapOptions, type RijwindMapOptions } from './map.js';
+export { Map, type MapChiefMapOptions } from './map.js';
 export { MapStyle, type MapStyleValue, type StyleInput } from './style.js';
 export type { BuildingsOptions, BuildingsHandle, BuildingsAccess } from './buildings.js';
 
 // Shared config (apiKey, baseUrl, fetch).
-export { config, type MapChiefConfig, type RijwindConfig } from './config.js';
+export { config, type MapChiefConfig } from './config.js';
 
 // REST surface + generated types (also available standalone via /client).
 export * from './client.js';

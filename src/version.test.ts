@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 
 import { createClient } from './client.js';
-import { RWGL_VERSION } from './gl.js';
+import { ENGINE_VERSION } from './gl.js';
 import { createTileSession } from './tiles.js';
 import { SDK_VERSION, clientName } from './version.js';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
-test('RWGL_VERSION is the engine version package.json pins', () => {
-    expect(pkg.dependencies['@chieftools/mapchief-engine']).toBe(RWGL_VERSION);
+test('ENGINE_VERSION is the engine version package.json pins', () => {
+    expect(pkg.dependencies['@chieftools/mapchief-engine']).toBe(ENGINE_VERSION);
 });
 
 test('SDK_VERSION is the version of package.json', () => {

@@ -20,10 +20,10 @@ import maplibregl, { type LayerSpecification, type StyleSpecification } from 'ma
 import mlcontour from 'maplibre-contour';
 
 /** Source id for the generated contour vector tiles. */
-const CONTOUR_SOURCE = 'rijwind-contours';
+const CONTOUR_SOURCE = 'mapchief-contours';
 /** Stable layer ids, so callers can restyle or remove them. */
-export const CONTOUR_LINE_LAYER = 'rijwind-contour-line';
-export const CONTOUR_LABEL_LAYER = 'rijwind-contour-label';
+export const CONTOUR_LINE_LAYER = 'mapchief-contour-line';
+export const CONTOUR_LABEL_LAYER = 'mapchief-contour-label';
 
 export type ContourHandle = {
     /** Unregister this map's contour protocols. Idempotent. */

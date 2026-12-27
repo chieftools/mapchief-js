@@ -27,7 +27,7 @@
  *
  * const session = await createTileSession({ apiKey: "rw_live_…", pmtiles, protocol });
  *
- * const styleText = await (await fetch("https://rijwind.com/styles/light.json")).text();
+ * const styleText = await (await fetch("https://map.chief.app/styles/light.json")).text();
  * const style = JSON.parse(styleText.replaceAll("{{TILE_URL}}", session.archiveKey));
  * const map = new maplibregl.Map({ container: "map", style });
  * // map.remove(); session.destroy();   // on teardown
@@ -58,7 +58,7 @@ export type CreateTileSessionOptions = {
      *  MapLibre via `maplibregl.addProtocol("pmtiles", protocol.tile)`. The
      *  session registers (and on `destroy()` unregisters) its archive on it. */
     protocol: Protocol;
-    /** Override the issuer base URL. Defaults to `https://api.rijwind.com`. */
+    /** Override the issuer base URL. Defaults to `https://api.map.chief.app`. */
     baseUrl?: string;
     /** Custom fetch implementation. Defaults to the global `fetch`. */
     fetch?: typeof fetch;
@@ -66,7 +66,7 @@ export type CreateTileSessionOptions = {
     signal?: AbortSignal;
 };
 
-const DEFAULT_BASE_URL = 'https://api.rijwind.com';
+const DEFAULT_BASE_URL = 'https://api.map.chief.app';
 type TokenPayload = {
     url: string;
     // The API returns camelCase `expiresAt`; accept snake_case too in
@@ -110,7 +110,7 @@ export async function createTileSession(opts: CreateTileSessionOptions): Promise
     // The archive key is the map's own, so concurrent maps never collide on the
     // shared protocol. `[a-z0-9-]` only, so it's safe inside the
     // `pmtiles://<key>/{z}/{x}/{y}` request URL.
-    const archiveKey = `rijwind-${crypto.randomUUID()}`;
+    const archiveKey = `mapchief-${crypto.randomUUID()}`;
 
     // Reuse pmtiles' FetchSource for its battle-tested Range / ETag / browser-
     // cache handling, but keep a *stable* getKey() so a token refresh (which

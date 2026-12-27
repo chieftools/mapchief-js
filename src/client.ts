@@ -8,7 +8,7 @@
  * everything here too, plus the browser `Map`.
  *
  * Types in `./types.ts` are generated from the public API reference
- * (`https://api.rijwind.com/openapi.json`). Regenerate with `npm run gen-types`.
+ * (`https://api.map.chief.app/openapi.json`). Regenerate with `npm run gen-types`.
  */
 
 import createOpenApiClient, { createQuerySerializer } from 'openapi-fetch';
@@ -139,9 +139,3 @@ export * from './static.js';
 
 // Map label languages (used by `staticMapUrl` + `new Map({ language })`).
 export { SUPPORTED_LANGUAGES, type Language, type MapLanguage } from './language.js';
-
-// The names these types had in `@rijwind/sdk`, so code that moves over only changes its imports.
-/** @deprecated Use `MapChiefClientOptions`. */
-export type RijwindClientOptions = MapChiefClientOptions;
-/** @deprecated Use `MapChiefClient`. */
-export type RijwindClient = MapChiefClient;

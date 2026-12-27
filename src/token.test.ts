@@ -3,12 +3,12 @@ import { describe, expect, test } from 'vitest';
 import { engineTokenUrls, parseBuildingsAccess, terrainTileTemplate, tokenRequest, withClient, withParam } from './token.js';
 import { MapStyle, isHostedStyle, styleDefaults } from './style.js';
 
-const BASE = 'https://api.rijwind.com/';
+const BASE = 'https://api.map.chief.app/';
 
 describe('where a map gets its tile token', () => {
     test('by default: /tiles/v1/token with the API key as a Bearer', () => {
         expect(tokenRequest({ apiKey: 'rw_test_k' }, BASE)).toEqual({
-            url: 'https://api.rijwind.com/tiles/v1/token',
+            url: 'https://api.map.chief.app/tiles/v1/token',
             headers: { Authorization: 'Bearer rw_test_k', Accept: 'application/json' },
         });
     });
@@ -27,15 +27,15 @@ describe('where a map gets its tile token', () => {
 
     test('the 3D map gets the key in the query, or the token URL as given', () => {
         expect(engineTokenUrls({ apiKey: 'rw_test_a b' }, BASE)).toEqual({
-            tokenUrl: 'https://api.rijwind.com/tiles/v1/token?key=rw_test_a%20b',
+            tokenUrl: 'https://api.map.chief.app/tiles/v1/token?key=rw_test_a%20b',
         });
         expect(engineTokenUrls({ tokenUrl: '/t' }, BASE)).toEqual({ tokenUrl: '/t' });
     });
 
     test('only our own endpoint hears the SDK version', () => {
         const client = 'mapchief-js/1.2.3,engine/0.5.0';
-        expect(withClient({ apiKey: 'k' }, 'https://api.rijwind.com/tiles/v1/token?key=k', client)).toBe(
-            'https://api.rijwind.com/tiles/v1/token?key=k&client=mapchief-js%2F1.2.3%2Cengine%2F0.5.0',
+        expect(withClient({ apiKey: 'k' }, 'https://api.map.chief.app/tiles/v1/token?key=k', client)).toBe(
+            'https://api.map.chief.app/tiles/v1/token?key=k&client=mapchief-js%2F1.2.3%2Cengine%2F0.5.0',
         );
         expect(withClient({ apiKey: 'k', tokenUrl: '/t?sig=x' }, '/t?sig=x', client)).toBe('/t?sig=x');
     });
@@ -46,7 +46,7 @@ describe('where a map gets its tile token', () => {
     });
 
     test('terrain tiles: the key’s endpoint, the caller’s template, or none', () => {
-        expect(terrainTileTemplate({ apiKey: 'k' }, BASE)).toBe('https://api.rijwind.com/tiles/v1/terrain/{z}/{x}/{y}?key=k');
+        expect(terrainTileTemplate({ apiKey: 'k' }, BASE)).toBe('https://api.map.chief.app/tiles/v1/terrain/{z}/{x}/{y}?key=k');
         expect(terrainTileTemplate({ tokenUrl: '/t' }, BASE)).toBeNull();
         expect(terrainTileTemplate({ tokenUrl: '/t', terrainTileUrl: '/dem/{z}/{x}/{y}' }, BASE)).toBe('/dem/{z}/{x}/{y}');
         // With a key and an own token URL the key is still not put in a URL the caller didn't ask for.

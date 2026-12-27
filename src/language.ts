@@ -23,7 +23,7 @@ export const SUPPORTED_LANGUAGES = [
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 
 /** The label language a map shows when none is set: English, falling back to
- *  the local name. Matches the hosted style JSONs and rijwind-gl. */
+ *  the local name. Matches the hosted style JSONs and mapchief-gl. */
 export const DEFAULT_LANGUAGE = 'en';
 
 /** A language for the map: a supported code, or `'local'` for native names. */

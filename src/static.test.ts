@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import { encodePolyline5, staticMapUrl } from './static.js';
 
-const BASE = 'https://api.rijwind.com';
+const BASE = 'https://api.map.chief.app';
 const KEY = 'rw_test_abc';
 
 describe('encodePolyline5', () => {

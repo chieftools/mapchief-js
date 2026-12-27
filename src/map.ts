@@ -130,13 +130,13 @@ function openSession(
     // All maps in a tab share the visitor's session; the archives are this map's own.
     const issuerUrl = withSession(withClient(tokens, url, clientName('maplibre', getVersion())));
     const mapId = crypto.randomUUID();
-    const archiveKey = `rijwind-${mapId}`;
-    const terrainArchiveKey = `rijwind-terrain-${mapId}`;
-    const satelliteArchiveKey = `rijwind-satellite-${mapId}`;
-    const satelliteNlArchiveKey = `rijwind-satellite-nl-${mapId}`;
-    const satelliteBaseArchiveKey = `rijwind-satellite-base-${mapId}`;
-    const satelliteOceanArchiveKey = `rijwind-satellite-ocean-${mapId}`;
-    const satelliteBesArchiveKey = `rijwind-satellite-bes-${mapId}`;
+    const archiveKey = `mapchief-${mapId}`;
+    const terrainArchiveKey = `mapchief-terrain-${mapId}`;
+    const satelliteArchiveKey = `mapchief-satellite-${mapId}`;
+    const satelliteNlArchiveKey = `mapchief-satellite-nl-${mapId}`;
+    const satelliteBaseArchiveKey = `mapchief-satellite-base-${mapId}`;
+    const satelliteOceanArchiveKey = `mapchief-satellite-ocean-${mapId}`;
+    const satelliteBesArchiveKey = `mapchief-satellite-bes-${mapId}`;
 
     let inner: FetchSource | null = null;
     let innerTerrain: FetchSource | null = null;
@@ -307,7 +307,7 @@ function openSession(
         const existing = imagerySources.get(id);
         if (existing) return existing.key;
         const slot: { key: string; inner: FetchSource | null } = {
-            key: `rijwind-img-${id.replace(/[^a-z0-9-]/gi, '')}-${mapId}`,
+            key: `mapchief-img-${id.replace(/[^a-z0-9-]/gi, '')}-${mapId}`,
             inner: null,
         };
         imagerySources.set(id, slot);
@@ -324,7 +324,7 @@ function openSession(
                     if (!slot.inner) {
                         const url = imagery.find((e) => e.id === id)?.url;
                         if (!url) {
-                            throw new Error(`rijwind: imagery '${id}' is not in this session`);
+                            throw new Error(`Map Chief: imagery '${id}' is not in this session`);
                         }
                         slot.inner = new FetchSource(url);
                     }
@@ -630,8 +630,8 @@ export class Map extends MaplibreMap {
 
     async #applyStyle(style: StyleInput): Promise<void> {
         const switchNo = this.#styleSwitches;
-        // The dark Streets themes get dark map chrome (the credit chip; see style.css `.rijwind-dark`).
-        this.getContainer().classList.toggle('rijwind-dark', isDarkStyle(style));
+        // The dark Streets themes get dark map chrome (the credit chip; see style.css `.mapchief-dark`).
+        this.getContainer().classList.toggle('mapchief-dark', isDarkStyle(style));
         try {
             const resolved = await resolveStyle(style, this.#session.archiveKey, config.fetch ?? fetch, {
                 SATELLITE_URL: this.#session.satelliteArchiveKey,
@@ -710,7 +710,3 @@ export class Map extends MaplibreMap {
         }
     }
 }
-
-// The names these types had in `@rijwind/sdk`, so code that moves over only changes its imports.
-/** @deprecated Use `MapChiefMapOptions`. */
-export type RijwindMapOptions = MapChiefMapOptions;

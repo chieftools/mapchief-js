@@ -31,9 +31,5 @@ export type MapChiefConfig = {
 
 export const config: MapChiefConfig = {
     apiKey: '',
-    baseUrl: 'https://api.rijwind.com',
+    baseUrl: 'https://api.map.chief.app',
 };
-
-// The names these types had in `@rijwind/sdk`, so code that moves over only changes its imports.
-/** @deprecated Use `MapChiefConfig`. */
-export type RijwindConfig = MapChiefConfig;

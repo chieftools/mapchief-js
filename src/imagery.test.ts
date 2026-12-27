@@ -10,9 +10,9 @@ function hostedSatellite(): StyleSpecification {
         sources: {},
         layers: [
             { id: 'satellite-background', type: 'background' },
-            { id: 'satellite', type: 'raster', source: 'rijwind-satellite' },
-            { id: 'satellite-nl', type: 'raster', source: 'rijwind-satellite-nl' },
-            { id: 'satellite-bes', type: 'raster', source: 'rijwind-satellite-bes' },
+            { id: 'satellite', type: 'raster', source: 'mapchief-satellite' },
+            { id: 'satellite-nl', type: 'raster', source: 'mapchief-satellite-nl' },
+            { id: 'satellite-bes', type: 'raster', source: 'mapchief-satellite-bes' },
             { id: 'roads', type: 'line', source: 'protomaps', 'source-layer': 'roads' },
         ],
     } as StyleSpecification;
@@ -69,7 +69,7 @@ describe('injectImagery', () => {
             'satellite-be',
             'roads',
         ]);
-        expect(style.sources['rijwind-satellite-be']).toEqual({
+        expect(style.sources['mapchief-satellite-be']).toEqual({
             type: 'raster',
             url: 'pmtiles://key-satellite-be',
             tileSize: 256,
