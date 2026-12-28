@@ -42,7 +42,7 @@
  * MapLibre code runs on the engine map with only the constructor swapped
  * (`new Map(options)` → `(await createMap(options)).map`): the MapLibre
  * options `bounds` + `fitBoundsOptions`, `minZoom` / `maxZoom`, `minPitch` / `maxPitch`, the gesture
- * switches (`dragRotate`, `touchPitch`, …, `interactive`) and
+ * switches (`dragRotate`, `touchPitch`, …, `interactive`, `cooperativeGestures`) and
  * `attributionControl` are honoured; the map has MapLibre's camera methods
  * (`fitBounds`, `getZoom`, `zoomIn`, …), interaction handlers
  * (`map.touchZoomRotate.disableRotation()`), `addControl` (maplibre-gl's own
@@ -105,7 +105,7 @@ export { MapStyle, type MapStyleValue } from './style.js';
 export { config } from './config.js';
 
 /** The version of `@chieftools/mapchief-engine` this release runs (the exact version in package.json). */
-export const ENGINE_VERSION = '0.7.0';
+export const ENGINE_VERSION = '0.8.0';
 
 /** What `createMap`'s `engine` can be. */
 const ENGINES = ['auto', 'maplibre', 'mapchief-gl'] as const;
@@ -209,6 +209,8 @@ export type MapChiefGLEvent = {
     error?: unknown;
     /** On `lightpreset`: the light that now shows. */
     lightPreset?: MapChiefLightPreset;
+    /** On `cooperativegestureprevented`: the gesture that was left to the page. */
+    gestureType?: 'wheel_zoom' | 'touch_pan';
 };
 
 /** MapLibre's `Marker` / `Popup` API, drawn by the engine (`new map.Marker(opts).setLngLat(ll).addTo(map)`). */
@@ -466,6 +468,8 @@ export type MapChiefGLMap = {
     doubleClickZoom: MapChiefGLHandler;
     boxZoom: MapChiefGLHandler;
     keyboard: MapChiefGLHandler;
+    /** Leaves a plain wheel and one finger to the page, with a hint (`cooperativeGestures: true` at the start). */
+    cooperativeGestures: MapChiefGLHandler;
 
     /** MapLibre's `addControl`: maplibre-gl's own controls (`NavigationControl`, …) work on the engine map. */
     addControl(control: MapChiefGLControl, position?: ControlPosition): MapChiefGLMap;

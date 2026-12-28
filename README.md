@@ -231,6 +231,9 @@ runs on both. It honours `buildings`, `terrain3D` (off unless you ask for it),
 - camera methods (`fitBounds`, `flyTo`, `getZoom`, `zoomIn`, …), interaction
   handlers (`map.touchZoomRotate.disableRotation()`) and a MapLibre-shaped
   `getStyle()`;
+- `cooperativeGestures: true` for a map on a page that scrolls: a plain scroll or
+  one finger moves the page and shows MapLibre's hint (your `locale` texts), and
+  `map.cooperativeGestures` turns it on or off later;
 - `map.addControl(...)`, including maplibre-gl's own `NavigationControl`,
   `GeolocateControl` and `FullscreenControl`, and maplibre-gl's own `Popup`
   (tested with maplibre-gl 5.x).
